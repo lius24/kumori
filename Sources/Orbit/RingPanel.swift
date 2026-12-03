@@ -108,6 +108,17 @@ final class RingView: NSView {
 
   required init?(coder: NSCoder) { fatalError("not used") }
 
+  /// The window server lets drags and clicks fall through fully transparent pixels of a borderless window — once it
+  /// has computed the window's shape, a moment after it appears. Then a pointer resting between bubbles "left" the
+  /// ring and the selection reset. An invisible (1 %) disc makes the whole ring ours; the corners stay click-through,
+  /// so dragging out past the ring still cancels.
+  override var isOpaque: Bool { false }
+
+  override func draw(_ dirtyRect: NSRect) {
+    NSColor.black.withAlphaComponent(0.01).setFill()
+    NSBezierPath(ovalIn: bounds).fill()
+  }
+
   private var center: NSPoint { NSPoint(x: bounds.midX, y: bounds.midY) }
 
   func configure(bubbles list: [Bubble]) {
