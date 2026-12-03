@@ -80,3 +80,10 @@ private func loadedDocument() async throws -> (MergeDocument, URL) {
 @Test func exportModeTitles() {
   #expect(MergeDocument.ExportMode.allCases.map(\.title) == ["合成一个 PDF", "每个文件各一个 PDF"])
 }
+
+@MainActor @Test func hasReadyPagesTracksRemovals() async throws {
+  let (doc, _) = try await loadedDocument()
+  #expect(doc.hasReadyPages)
+  doc.remove(ids: Set(doc.pages.map(\.id)))
+  #expect(!doc.hasReadyPages)
+}

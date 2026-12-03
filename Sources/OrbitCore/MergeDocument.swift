@@ -50,10 +50,11 @@ public final class MergeDocument {
 
   public var isBusy: Bool { pages.contains { if case .loading = $0.state { true } else { false } } }
 
-  public var subtitle: String {
-    let ready = pages.filter { if case .ready = $0.state { true } else { false } }.count
-    return "\(ready) 页 · 来自 \(inputs.count) 个文件"
-  }
+  private var readyPageCount: Int { pages.filter { if case .ready = $0.state { true } else { false } }.count }
+
+  public var hasReadyPages: Bool { readyPageCount > 0 }
+
+  public var subtitle: String { "\(readyPageCount) 页 · 来自 \(inputs.count) 个文件" }
 
   /// Images and PDFs appear immediately; each document shows a loading placeholder until converted.
   public func load() async {
