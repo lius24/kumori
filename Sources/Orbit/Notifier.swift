@@ -100,6 +100,11 @@ final class Notifier: NSObject {
     }
   }
 
+  /// Removes a delivered notification (a held result's 复制 that no longer works).
+  func withdraw(_ id: String) {
+    UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
+  }
+
   private static func skippedLine(_ skipped: [FileFailure]) -> String {
     skipped.isEmpty ? "" : "\n跳过了读不出的文件：\(failureSummary(skipped))"
   }

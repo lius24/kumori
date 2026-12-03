@@ -12,13 +12,14 @@ public struct TextRecognizer: Sendable {
     self.converter = converter
   }
 
-  /// All text, files in the given order separated by a blank line. Throws `noText` when nothing was found.
+  /// All text, files in the given order separated by a blank line. Unreadable files are skipped (see `recognize`).
   public func text(in inputs: [DropInput]) async throws -> String {
     try await recognize(inputs).text
   }
 
   /// Like `text(in:)`, but a file that can't be read is skipped and reported instead of failing the batch.
-  /// Throws when no file could be read (the first error) or no text was found at all (`noText`).
+  /// When no text was found at all, throws the first read error if some file couldn't be read (that's the more
+  /// useful thing to tell the user), otherwise `noText`.
   public func recognize(_ inputs: [DropInput]) async throws -> (text: String, failed: [FileFailure]) {
     var parts: [String] = [], failed: [FileFailure] = [], firstError: Error?
     for input in inputs {
@@ -32,8 +33,7 @@ public struct TextRecognizer: Sendable {
         failed.append(FileFailure(url: input.url, reason: error.localizedDescription))
       }
     }
-    if failed.count == inputs.count, let firstError { throw firstError }
-    guard !parts.isEmpty else { throw ConversionError.noText }
+    guard !parts.isEmpty else { throw firstError ?? ConversionError.noText }
     return (parts.joined(separator: "\n\n"), failed)
   }
 

@@ -5,14 +5,17 @@ import AppKit
 @MainActor
 final class AirDropSender: NSObject, NSSharingServiceDelegate {
   private var previous: NSRunningApplication?
+  /// Held until a delegate callback arrives; nothing else in Orbit keeps the service alive.
+  private var service: NSSharingService?
 
   static var isAvailable: Bool { NSSharingService(named: .sendViaAirDrop) != nil }
 
   func send(_ urls: [URL]) {
     guard let service = NSSharingService(named: .sendViaAirDrop) else { return }
     let front = NSWorkspace.shared.frontmostApplication
-    previous = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
+    if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previous = front }  // keep the first one
     service.delegate = self
+    self.service = service
     NSApp.activate()
     service.perform(withItems: urls)
   }
@@ -28,5 +31,6 @@ final class AirDropSender: NSObject, NSSharingServiceDelegate {
   private func returnFocus() {
     previous?.activate()
     previous = nil
+    service = nil
   }
 }

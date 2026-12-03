@@ -143,10 +143,11 @@ final class BubbleView: NSView {
     layer.add(a, forKey: "out")
   }
 
-  /// One mask for every size: a circle stretched over a square stays a circle, and the drawing handler renders it
-  /// crisply at whatever size it is drawn — so magnifying no longer builds a new mask image on every pointer move.
+  /// One mask for every size — a circle stretched over a square stays a circle — so magnifying no longer builds a new
+  /// mask image on every pointer move. 128 pt is above the largest magnified bubble (54 × 1.45 ≈ 79 pt), so the mask
+  /// is only ever scaled down and its edge stays sharp.
   private static let circleMask: NSImage = {
-    let image = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
+    let image = NSImage(size: NSSize(width: 128, height: 128), flipped: false) { rect in
       NSColor.black.setFill()
       NSBezierPath(ovalIn: rect).fill()
       return true

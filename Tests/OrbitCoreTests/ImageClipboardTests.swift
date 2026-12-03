@@ -65,3 +65,17 @@ import Testing
   board.setString("copied meanwhile", forType: .string)
   #expect(!guardian.isUntouched(board))
 }
+
+/// Review #2: Orbit's own write from another job is not "the user copied something".
+@Test func clipboardGuardIgnoresOrbitsOwnWrites() {
+  let board = NSPasteboard(name: .init("orbit-test-\(UUID().uuidString)"))
+  defer { board.releaseGlobally() }
+  let guardian = ClipboardGuard(board)
+  board.clearContents()
+  board.setString("another Orbit job's result", forType: .string)
+  let own = board.changeCount
+  #expect(guardian.isUntouched(board, lastOwnWrite: own))
+  board.clearContents()
+  board.setString("the user's copy", forType: .string)
+  #expect(!guardian.isUntouched(board, lastOwnWrite: own))
+}
