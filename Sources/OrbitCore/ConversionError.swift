@@ -6,6 +6,9 @@ public enum ConversionError: Error, Equatable, Sendable {
   case toolMissing(String)
   case toolFailed(String, Int32, String)
   case wordFailed(String)
+  case noText
+  case notInTrash
+  case insidePhotosLibrary
 }
 
 extension ConversionError: LocalizedError {
@@ -16,6 +19,9 @@ extension ConversionError: LocalizedError {
     case .toolMissing(let tool): "找不到 \(tool)"
     case .toolFailed(let tool, let code, let msg): "\(tool) 出错（\(code)）：\(msg)"
     case .wordFailed(let msg): "Word 导出失败：\(msg)"
+    case .noText: "没有识别到文字"
+    case .notInTrash: "已不在废纸篓里，无法放回"
+    case .insidePhotosLibrary: "这是“照片”图库里的文件，Orbit 不会动它"
     }
   }
 }

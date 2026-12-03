@@ -4,8 +4,9 @@ import OrbitCore
 /// Transparent, non-activating panel that shows the bubbles and receives the drop.
 @MainActor
 final class RingPanel: NSPanel {
-  var onDrop: (Target, [DropInput]) -> Void = { _, _ in }
+  var onDrop: (Bubble, [URL]) -> Void = { _, _ in }
   private let ring: RingView
+  private let label = NameLabelPanel()
   private var hideGeneration = 0
 
   init() {
@@ -19,22 +20,27 @@ final class RingPanel: NSPanel {
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     isReleasedWhenClosed = false
     contentView = ring
-    ring.onDrop = { [unowned self] target, inputs in
-      onDrop(target, inputs)
+    ring.onDrop = { [unowned self] bubble, urls in
+      onDrop(bubble, urls)
     }
     ring.onFinished = { [unowned self] in hide(animated: true) }
+    ring.onLabel = { [unowned self] bubble, rect in
+      label.show(bubble, in: convertToScreen(ring.convert(rect, to: nil)))
+    }
   }
 
   override var canBecomeKey: Bool { false }
   override var canBecomeMain: Bool { false }
 
-  func show(targets: [Target], around cursor: NSPoint) {
+  func show(bubbles: [Bubble], around cursor: NSPoint) {
     hideGeneration += 1
     let screen = NSScreen.screens.first { NSMouseInRect(cursor, $0.frame, false) } ?? NSScreen.main
     let center = RingGeometry.ringCenter(cursor: cursor, visibleFrame: screen?.visibleFrame ?? .infinite)
     let side = RingGeometry.panelSide
     setFrame(NSRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side), display: false)
-    ring.configure(targets: targets)
+    // Where the name label may go, relative to the ring centre: the screen minus menu bar and Dock, 6 pt inset.
+    ring.labelBounds = (screen?.visibleFrame ?? .infinite).insetBy(dx: 6, dy: 6).offsetBy(dx: -center.x, dy: -center.y)
+    ring.configure(bubbles: bubbles)
     alphaValue = 1
     orderFrontRegardless()
     ring.animateIn()
@@ -43,6 +49,7 @@ final class RingPanel: NSPanel {
   /// Animated: the chosen bubble swells, the rest shrink, everything fades (~0.16 s), then the panel leaves.
   func hide(animated: Bool = false) {
     hideGeneration += 1
+    label.hide()
     guard isVisible else { return }
     guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
       orderOut(nil)
@@ -87,13 +94,23 @@ final class RingPanel: NSPanel {
   }
 }
 
-/// Draws the bubbles and does direction-based selection while a drag is over the panel.
+/// Draws the bubbles, magnifies them Dock-style and selects by direction while a drag is over the panel.
 @MainActor
 final class RingView: NSView {
-  var onDrop: (Target, [DropInput]) -> Void = { _, _ in }
+  var onDrop: (Bubble, [URL]) -> Void = { _, _ in }
   var onFinished: () -> Void = {}
+  /// The selected bubble's name and where to show it (view coordinates), or nil to hide it.
+  var onLabel: (Bubble?, NSRect) -> Void = { _, _ in }
+  /// Usable screen area relative to the ring centre; the name label is kept inside it.
+  var labelBounds: CGRect = .infinite
   private var bubbles: [BubbleView] = []
-  var hasSelection: Bool { bubbles.contains(where: \.isHighlighted) }
+  private var angles: [Double] = []
+  private var diameter: CGFloat = 54
+  private var radius: CGFloat = 58
+  /// Selection with hysteresis; 废纸篓 is guarded (deliberate aim and reach only).
+  private var tracker = SelectionTracker(angles: [])
+  private var selectedIndex: Int? { tracker.selected }
+  var hasSelection: Bool { selectedIndex != nil }
 
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -104,49 +121,86 @@ final class RingView: NSView {
 
   private var center: NSPoint { NSPoint(x: bounds.midX, y: bounds.midY) }
 
-  func configure(targets: [Target]) {
+  func configure(bubbles list: [Bubble]) {
     bubbles.forEach { $0.removeFromSuperview() }
-    bubbles = targets.enumerated().map { i, t in
-      let o = RingGeometry.bubbleOffset(index: i, count: targets.count)
-      return BubbleView(target: t, center: NSPoint(x: center.x + o.dx, y: center.y + o.dy))
-    }
+    let placed = placeBubbles(list)
+    angles = placed.map(\.angle)
+    diameter = RingGeometry.restingDiameter(count: placed.count)
+    radius = RingGeometry.radius(count: placed.count)
+    bubbles = placed.map { BubbleView(bubble: $0.bubble) }
+    resetTracker()
     bubbles.forEach(addSubview)
+    update(pointerOffset: nil)
     layoutSubtreeIfNeeded()
   }
 
   func animateIn() {
-    for (i, b) in bubbles.enumerated() { b.animateIn(delay: Double(i) * 0.025) }
+    for (i, b) in bubbles.enumerated() { b.animateIn(delay: Double(i) * 0.02) }
   }
 
   func animateOut(duration: CFTimeInterval) {
-    for b in bubbles { b.animateOut(chosen: b.isHighlighted, duration: duration) }
+    for (i, b) in bubbles.enumerated() { b.animateOut(chosen: i == selectedIndex, duration: duration) }
   }
 
-  private func selected(_ info: NSDraggingInfo) -> Int? {
+  private func resetTracker() {
+    let guarded = Set(bubbles.indices.filter { bubbles[$0].bubble == .trash })
+    tracker = SelectionTracker(angles: angles, guarded: guarded, guardReach: radius - diameter / 2,
+                               outerReach: RingGeometry.outerReach(count: bubbles.count))
+  }
+
+  /// Lays the bubbles out for a pointer offset from the centre (nil = resting) and updates the selection.
+  /// A change of selection — including into or out of the cancel zone — gives a haptic tick.
+  /// Bubbles are never removed or re-added here: changing the view tree under the pointer makes AppKit send
+  /// draggingExited/Entered, which flickered the selection (and the haptics) at the ring's edge.
+  private func update(pointerOffset v: CGVector?) {
+    let before = selectedIndex
+    let index: Int?
+    if let v { index = tracker.update(pointerOffset: v) } else { resetTracker(); index = nil }
+    let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    // Outside the ring nothing is magnified either, so it reads as "release here cancels".
+    let outside = v.map { hypot($0.dx, $0.dy) > RingGeometry.outerReach(count: bubbles.count) } ?? true
+    let scales = v.map { reduceMotion || (outside && index == nil) ? angles.map { _ in 1 }
+                          : RingGeometry.scales(pointerOffset: $0, angles: angles, radius: radius) }
+      ?? angles.map { _ in 1 }
+    for i in bubbles.indices {
+      let o = RingGeometry.center(angle: angles[i], radius: radius, diameter: diameter, scale: scales[i])
+      bubbles[i].apply(center: NSPoint(x: center.x + o.dx, y: center.y + o.dy), diameter: diameter, scale: scales[i],
+                       selected: i == index)
+      bubbles[i].layer?.zPosition = scales[i]  // the most magnified bubble draws on top
+    }
+    if let i = index {
+      let o = RingGeometry.center(angle: angles[i], radius: radius, diameter: diameter, scale: scales[i])
+      let r = RingGeometry.labelFrame(bubbleCenter: o, bubbleRadius: diameter * scales[i] / 2, angle: angles[i],
+                                      size: NameLabelPanel.size(for: bubbles[i].bubble), within: labelBounds)
+      onLabel(bubbles[i].bubble, r.offsetBy(dx: center.x, dy: center.y))
+    } else {
+      onLabel(nil, .zero)
+    }
+    if index != before, v != nil {
+      NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    }
+  }
+
+  private func offset(_ info: NSDraggingInfo) -> CGVector {
     let p = convert(info.draggingLocation, from: nil)
-    return RingGeometry.selectedIndex(pointerOffset: CGVector(dx: p.x - center.x, dy: p.y - center.y), count: bubbles.count)
-  }
-
-  private func highlight(_ index: Int?) {
-    for (i, b) in bubbles.enumerated() { b.setHighlighted(i == index) }
+    return CGVector(dx: p.x - center.x, dy: p.y - center.y)
   }
 
   override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
 
   override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-    let index = selected(sender)
-    highlight(index)
-    return index == nil ? [] : .copy
+    update(pointerOffset: offset(sender))
+    return selectedIndex == nil ? [] : .copy
   }
 
-  override func draggingExited(_ sender: NSDraggingInfo?) { highlight(nil) }
+  override func draggingExited(_ sender: NSDraggingInfo?) { update(pointerOffset: nil) }
 
   override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-    guard let index = selected(sender) else { return false }
+    // Drop on what is shown as selected — the same hysteresis as while dragging.
+    guard let index = tracker.update(pointerOffset: offset(sender)) else { return false }
     let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-    let inputs = supportedInputs(urls)
-    guard !inputs.isEmpty else { return false }
-    onDrop(bubbles[index].target, inputs)
+    guard !urls.isEmpty else { return false }
+    onDrop(bubbles[index].bubble, urls)
     return true
   }
 

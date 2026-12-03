@@ -93,3 +93,29 @@ private func close(_ a: CGSize, _ w: CGFloat, _ h: CGFloat) -> Bool { abs(a.widt
   page.setBounds(CGRect(x: 0, y: 0, width: 400, height: 200), for: .cropBox)   // landscape crop of a portrait page
   #expect(close(size(PDFMaker.fittedPage(page, paper: .letter)), 792, 612))
 }
+
+/// Which quadrants are dark (TL, TR, BL, BR) on the page as a viewer shows it (rotation applied).
+private func quadrants(_ page: PDFPage) -> [Bool] {
+  let cg = page.thumbnail(of: NSSize(width: 200, height: 200), for: .cropBox)
+    .cgImage(forProposedRect: nil, context: nil, hints: nil)!
+  let w = cg.width, h = cg.height
+  let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+  ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+  let px = ctx.data!.assumingMemoryBound(to: UInt8.self)
+  func dark(_ x: Int, _ yFromTop: Int) -> Bool { px[(yFromTop * w + x) * 4] < 128 }
+  return [dark(w / 4, h / 4), dark(3 * w / 4, h / 4), dark(w / 4, 3 * h / 4), dark(3 * w / 4, 3 * h / 4)]
+}
+
+/// Rotated pages (common in scans) must survive fitting onto paper: same orientation as in a viewer, not blank.
+@Test(arguments: [90, 180, 270])
+func fittingKeepsRotatedPagesUpright(rotation: Int) throws {
+  let page = try PDFMaker.renderPage(size: CGSize(width: 400, height: 200)) { ctx in
+    ctx.setFillColor(.black); ctx.fill(CGRect(x: 0, y: 0, width: 200, height: 200))   // left half black
+  }
+  page.rotation = rotation
+  let expected = quadrants(page)
+  let fitted = PDFMaker.fittedPage(page, paper: .letter)
+  #expect(quadrants(fitted) == expected)
+  #expect(quadrants(fitted).contains(true))
+}

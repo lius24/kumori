@@ -9,8 +9,12 @@ public var defaultFallbackDirectory: URL {
 /// The folder an output for `source` goes in: normally the source's own folder. Files dragged out of Photos live
 /// inside the library package; their outputs go to `fallback` so Orbit never writes into Photos' private data.
 public func outputDirectory(for source: URL, fallback: URL = defaultFallbackDirectory) -> URL {
-  let insidePhotos = source.pathComponents.contains { $0.lowercased().hasSuffix(".photoslibrary") }
-  return insidePhotos ? fallback : source.deletingLastPathComponent()
+  isInsidePhotosLibrary(source) ? fallback : source.deletingLastPathComponent()
+}
+
+/// True for files inside a Photos library package — Photos' private data, never to be written or trashed.
+public func isInsidePhotosLibrary(_ url: URL) -> Bool {
+  url.pathComponents.contains { $0.lowercased().hasSuffix(".photoslibrary") }
 }
 
 /// Output next to `source` with a new extension; adds " 2", " 3", … Finder-style when taken. Never overwrites.
@@ -46,20 +50,31 @@ public func temporarySibling(of destination: URL) -> URL {
 
 /// Moves `temp` to `destination` without ever replacing an existing file — the check happens atomically at
 /// rename time (RENAME_EXCL). If the name is taken by then, uses "name 2.ext", "name 3.ext", … Returns the final URL.
+/// On failure the temporary file is removed.
 public func commitExclusive(_ temp: URL, to destination: URL) throws -> URL {
-  let dir = destination.deletingLastPathComponent(), ext = destination.pathExtension
-  var stem = destination.deletingPathExtension().lastPathComponent
-  var n = 1
-  if let m = stem.wholeMatch(of: /(.*) (\d+)/), let k = Int(m.2) { stem = String(m.1); n = k }
+  do {
+    return try moveExclusive(temp, to: destination)
+  } catch {
+    try? FileManager.default.removeItem(at: temp)
+    throw error
+  }
+}
+
+/// Moves a file or folder to `destination` (same volume) without ever replacing anything: atomic RENAME_EXCL,
+/// stepping to "name 2", "name 3", … when taken. Numbers already in the name are kept as they are
+/// ("Invoice 2024.pdf" → "Invoice 2024 2.pdf"); folders never get an extension split off. Never deletes `source`.
+public func moveExclusive(_ source: URL, to destination: URL) throws -> URL {
+  let isFolder = (try? source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+  let dir = destination.deletingLastPathComponent(), name = destination.lastPathComponent
+  let ext = isFolder ? "" : destination.pathExtension
+  let stem = ext.isEmpty ? name : String(name.dropLast(ext.count + 1))
   var candidate = destination
+  var n = 1
   while true {
-    if renamex_np(temp.path, candidate.path, UInt32(RENAME_EXCL)) == 0 { return candidate }
-    guard errno == EEXIST else {
-      try? FileManager.default.removeItem(at: temp)
-      throw ConversionError.writeFailed(candidate)
-    }
+    if renamex_np(source.path, candidate.path, UInt32(RENAME_EXCL)) == 0 { return candidate }
+    guard errno == EEXIST else { throw ConversionError.writeFailed(candidate) }
     n += 1
-    candidate = dir.appending(path: "\(stem) \(n)").appendingPathExtension(ext)
+    candidate = dir.appending(path: ext.isEmpty ? "\(stem) \(n)" : "\(stem) \(n).\(ext)")
   }
 }
 
