@@ -3,3 +3,6 @@
 dist/
 .DS_Store
 *.xcodeproj/xcuserdata/
+.swiftpm/
+dist/
+manual-test/
