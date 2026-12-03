@@ -1,11 +1,14 @@
 import Foundation
+import OrbitCore
 import UserNotifications
 
 /// System notifications. Only failures and Word fallbacks notify; success is silent.
 @MainActor
 final class Notifier {
   func requestAuthorization() {
-    UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in }
+    UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { granted, error in
+      if !granted { OrbitLog.write("notifications not authorized: \(error.map { "\($0)" } ?? "user declined or not asked")") }
+    }
   }
 
   func failure(_ file: URL, _ error: Error) {
@@ -20,6 +23,9 @@ final class Notifier {
     let content = UNMutableNotificationContent()
     content.title = title
     content.body = body
-    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    OrbitLog.write("notify: \(title) — \(body)")
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)) { error in
+      if let error { OrbitLog.write("notification failed: \(error)") }
+    }
   }
 }

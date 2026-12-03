@@ -33,3 +33,14 @@ import Testing
   #expect(try String(contentsOf: final, encoding: .utf8) == "new")
   #expect(!FileManager.default.fileExists(atPath: temp.path))
 }
+
+/// Files dragged out of Photos live inside the library package; writing "next to" them would
+/// put outputs where the user can't see them — and inside Photos' private database. Those go to the fallback folder.
+@Test func hiddenSourcesWriteToFallbackFolder() {
+  let downloads = URL(filePath: "/Users/u/Downloads")
+  let photos = URL(filePath: "/Users/u/Pictures/Photos Library.photoslibrary/resources/derivatives/A/X_1_105_c.jpeg")
+  #expect(outputDirectory(for: photos, fallback: downloads) == downloads)
+  #expect(outputDirectory(for: URL(filePath: "/Users/u/Documents/IMG_1.HEIC"), fallback: downloads).path == "/Users/u/Documents")
+  #expect(uniqueOutputURL(for: photos, fileExtension: "png", fallbackDirectory: downloads) { _ in false }.path
+          == "/Users/u/Downloads/X_1_105_c.png")
+}
