@@ -62,7 +62,7 @@ final class BubbleView: NSView {
     let text: NSColor = on ? .white : .labelColor
     title.textColor = text
     subtitle.textColor = text
-    accent.layer?.backgroundColor = Self.highlightColor.cgColor
+    accent.layer?.backgroundColor = Palette.rackley.cgColor
     if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
       self.frame = frame
       accent.alphaValue = on ? 1 : 0
@@ -74,9 +74,6 @@ final class BubbleView: NSView {
       }
     }
   }
-
-  /// Highlight fill chosen by the user: Rackley #607EA2 (RGB 96, 126, 162). Same in light and dark mode.
-  static let highlightColor = NSColor(srgbRed: 96 / 255, green: 126 / 255, blue: 162 / 255, alpha: 1)
 
   // MARK: - Appear / disappear
 
