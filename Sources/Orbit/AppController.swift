@@ -25,13 +25,44 @@ final class AppController {
     watcher.onMouseUp = { [unowned self] in panel.handleMouseUp() }
     panel.onDrop = { [unowned self] bubble, urls in handle(dropPlan(bubble: bubble, urls: urls)) }
     watcher.start()
-    notifier.requestAuthorization()
+    notifier.onPutBack = { [unowned self] items in putBack(items) }
+    notifier.start()
   }
 
   private func handle(_ plan: DropPlan) {
     switch plan {
-    case .nothing, .recognizeText, .copyImages, .airdrop, .trash:  // action bubbles are wired in plan Task 8
+    case .nothing:
       return
+    case .recognizeText(let inputs):
+      let converter = self.converter
+      runBusy {
+        do {
+          let text = try await Task.detached { try await TextRecognizer(converter: converter).text(in: inputs) }.value
+          NSPasteboard.general.clearContents()
+          NSPasteboard.general.setString(text, forType: .string)
+          self.notifier.copiedText(text)
+        } catch {
+          self.notifier.actionFailed("识别文字失败", inputs[0].url, error)
+        }
+      }
+    case .copyImages(let inputs):
+      let converter = self.converter
+      runBusy {
+        do {
+          let payloads = try await Task.detached { try ImageClipboard.payloads(inputs, converter: converter) }.value
+          self.notifier.copiedImages(try ImageClipboard.write(payloads, to: .general))
+        } catch {
+          self.notifier.actionFailed("复制图片失败", inputs[0].url, error)
+        }
+      }
+    case .airdrop(let urls):
+      guard let service = NSSharingService(named: .sendViaAirDrop) else { return }
+      NSApp.activate()  // the AirDrop sheet belongs to the frontmost app
+      service.perform(withItems: urls)
+    case .trash(let urls):
+      let result = Trasher().trash(urls)
+      notifier.trashed(result.trashed)
+      for (url, error) in result.failed { notifier.actionFailed("没能移到废纸篓", url, error) }
     case .merge(let inputs):
       MergeWindowController.show(inputs: inputs)
     case .convertEach(let target, let inputs):
@@ -48,6 +79,7 @@ final class AppController {
           }
         }
         Self.reveal(relocated)
+        if !relocated.isEmpty { self.notifier.savedToDownloads(relocated) }
       }
     case .singlePDF(let input):
       let output = uniqueOutputURL(for: input.url, fileExtension: "pdf", isTaken: fileExists)
@@ -58,7 +90,10 @@ final class AppController {
             let written = try await Task.detached {
               try PDFMaker.writeImagePDF(source: input.url, destination: output, converter: converter)
             }.value
-            if Self.wasRelocated(input.url, written) { Self.reveal([written]) }
+            if Self.wasRelocated(input.url, written) {
+              Self.reveal([written])
+              self.notifier.savedToDownloads([written])
+            }
           } else if try await WordExporter().exportPDF(input.url, to: output) == .fallback {
             self.notifier.fallback(input.url)
           }
@@ -67,6 +102,11 @@ final class AppController {
         }
       }
     }
+  }
+
+  private func putBack(_ items: [TrashedItem]) {
+    let result = Trasher().putBack(items)
+    for (item, error) in result.failed { notifier.actionFailed("无法放回", item.original, error) }
   }
 
   /// True when the output went to the fallback folder (e.g. a photo dragged out of Photos).
