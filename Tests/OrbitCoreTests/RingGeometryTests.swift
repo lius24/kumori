@@ -111,11 +111,16 @@ import Testing
   #expect(up(outer - 6) == 0)
 }
 
-/// The selected bubble's name sits near the centre, on the side away from the pointer (and the file image under it).
-@Test func nameLabelSitsOppositeThePointer() {
-  let o = RingGeometry.labelOffset(pointerOffset: CGVector(dx: 30, dy: 40))  // pointer up-right, 50 pt out
-  #expect(abs(hypot(o.dx, o.dy) - RingGeometry.labelShift) < 0.001)
-  #expect(abs(o.dx - (-0.6 * RingGeometry.labelShift)) < 0.001)
-  #expect(abs(o.dy - (-0.8 * RingGeometry.labelShift)) < 0.001)
-  #expect(RingGeometry.labelOffset(pointerOffset: .zero) == .zero)
+/// The selected bubble's name hangs off its outer shoulder, like a tab: right half → extends right, left half → left
+/// (top and bottom bubbles → right); upper half → top edges aligned, lower half → bottom edges aligned.
+@Test func nameLabelHangsOffTheBubblesOuterShoulder() {
+  let size = CGSize(width: 80, height: 22), r: CGFloat = 30, tuck = RingGeometry.labelTuck
+  func frame(_ degrees: Double, _ c: CGVector) -> CGRect {
+    RingGeometry.labelFrame(bubbleCenter: c, bubbleRadius: r, angle: degrees * .pi / 180, size: size)
+  }
+  #expect(frame(45, CGVector(dx: 50, dy: 50)) == CGRect(x: 50 + r - tuck, y: 50 + r - 22, width: 80, height: 22))
+  #expect(frame(90, CGVector(dx: 0, dy: 70)) == CGRect(x: r - tuck, y: 70 + r - 22, width: 80, height: 22))
+  #expect(frame(180, CGVector(dx: -70, dy: 0)) == CGRect(x: -70 - r + tuck - 80, y: r - 22, width: 80, height: 22))
+  #expect(frame(-90, CGVector(dx: 0, dy: -70)) == CGRect(x: r - tuck, y: -70 - r, width: 80, height: 22))
+  #expect(frame(-135, CGVector(dx: -50, dy: -50)) == CGRect(x: -50 - r + tuck - 80, y: -50 - r, width: 80, height: 22))
 }

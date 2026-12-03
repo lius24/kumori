@@ -1,59 +1,78 @@
 import AppKit
 import OrbitCore
 
-/// The selected bubble's name, shown near the ring centre on the side away from the pointer — the file image being
-/// dragged covers the bubble itself. A capsule in the bubble's selected colour (Dark Lava, red for 废纸篓).
+/// The selected bubble's name, as a tab hanging off the bubble's outer shoulder (see `RingGeometry.labelFrame`) — the
+/// file image being dragged covers the bubble's own text. A capsule in the bubble's selected colour (Dark Lava, red
+/// for 废纸篓). Lives in its own window that ignores the mouse, so it never takes the drag and the ring's drop area
+/// doesn't grow to fit it.
 @MainActor
-final class NameLabel: NSView {
+final class NameLabelPanel: NSPanel {
+  static let height: CGFloat = 22
+  private static let padding: CGFloat = 10
+  private let capsule = NSView()
   private let text = NSTextField(labelWithString: "")
   private var shown: Bubble?
 
-  override init(frame: NSRect) {
-    super.init(frame: frame)
-    wantsLayer = true
-    layer?.zPosition = 100
-    layer?.shadowColor = NSColor.black.cgColor
-    layer?.shadowOpacity = 0.2
-    layer?.shadowRadius = 6
-    layer?.shadowOffset = CGSize(width: 0, height: -2)
-    alphaValue = 0
-    text.textColor = .white
+  init() {
+    super.init(contentRect: NSRect(x: 0, y: 0, width: 80, height: Self.height), styleMask: [.borderless, .nonactivatingPanel],
+               backing: .buffered, defer: true)
+    isOpaque = false
+    backgroundColor = .clear
+    hasShadow = true
+    ignoresMouseEvents = true
+    level = .popUpMenu
+    collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+    isReleasedWhenClosed = false
+    capsule.wantsLayer = true
+    capsule.layer?.cornerRadius = Self.height / 2
     text.alignment = .center
     text.lineBreakMode = .byClipping
-    addSubview(text)
+    capsule.addSubview(text)
+    contentView = capsule
   }
 
-  required init?(coder: NSCoder) { fatalError("not used") }
+  override var canBecomeKey: Bool { false }
+  override var canBecomeMain: Bool { false }
 
-  override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  /// Shows `bubble`'s name centred at `center`, or hides the label when nil.
-  func show(_ bubble: Bubble?, at center: NSPoint) {
-    if let bubble {
-      if bubble != shown {
-        let string = NSMutableAttributedString(string: bubble.title, attributes: [
-          .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white,
-        ])
-        if let sub = bubble.subtitle {
-          string.append(NSAttributedString(string: " · \(sub)", attributes: [
-            .font: NSFont.systemFont(ofSize: 11, weight: .regular), .foregroundColor: NSColor.white.withAlphaComponent(0.8),
-          ]))
-        }
-        text.attributedStringValue = string
-        layer?.backgroundColor = (bubble == .trash ? NSColor.systemRed : Palette.accent).cgColor
-      }
-      let size = text.intrinsicContentSize
-      let w = ceil(size.width) + 20, h: CGFloat = 22
-      frame = NSRect(x: (center.x - w / 2).rounded(), y: (center.y - h / 2).rounded(), width: w, height: h)
-      layer?.cornerRadius = h / 2
-      text.frame = NSRect(x: 10, y: (h - ceil(size.height)) / 2, width: w - 20, height: ceil(size.height))
+  private static func string(for bubble: Bubble) -> NSAttributedString {
+    let s = NSMutableAttributedString(string: bubble.title, attributes: [
+      .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white,
+    ])
+    if let sub = bubble.subtitle {
+      s.append(NSAttributedString(string: " · \(sub)", attributes: [
+        .font: NSFont.systemFont(ofSize: 11, weight: .regular), .foregroundColor: NSColor.white.withAlphaComponent(0.8),
+      ]))
     }
-    if (bubble == nil) != (shown == nil) {
+    return s
+  }
+
+  static func size(for bubble: Bubble) -> CGSize {
+    CGSize(width: ceil(string(for: bubble).size().width) + 2 * padding, height: height)
+  }
+
+  /// Shows `bubble`'s name in `screenFrame`, or hides the label when `bubble` is nil.
+  func show(_ bubble: Bubble?, in screenFrame: NSRect) {
+    guard let bubble else { hide(); return }
+    if bubble != shown {
+      text.attributedStringValue = Self.string(for: bubble)
+      capsule.layer?.backgroundColor = (bubble == .trash ? NSColor.systemRed : Palette.accent).cgColor
+    }
+    setFrame(screenFrame.integral, display: false)
+    let h = ceil(text.intrinsicContentSize.height)
+    text.frame = NSRect(x: Self.padding, y: (Self.height - h) / 2, width: frame.width - 2 * Self.padding, height: h)
+    if shown == nil {
+      alphaValue = 0
+      orderFrontRegardless()
       NSAnimationContext.runAnimationGroup { ctx in
         ctx.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.1
-        animator().alphaValue = bubble == nil ? 0 : 1
+        animator().alphaValue = 1
       }
     }
     shown = bubble
+  }
+
+  func hide() {
+    shown = nil
+    orderOut(nil)
   }
 }

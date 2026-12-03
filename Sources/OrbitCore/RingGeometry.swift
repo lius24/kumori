@@ -34,15 +34,16 @@ public enum RingGeometry {
     return radius(count: count) + (peakScale - 1) * d / 2 + peakScale * d / 2
   }
 
-  /// How far from the centre the selected bubble's name label sits, away from the pointer.
-  public static let labelShift: CGFloat = 12
+  /// How far the name label tucks into its bubble's edge, so it reads as growing out of the bubble.
+  public static let labelTuck: CGFloat = 10
 
-  /// Offset of the name label from the ring centre: `labelShift` points directly away from the pointer, so the file
-  /// image being dragged (which follows the pointer) never covers it.
-  public static func labelOffset(pointerOffset v: CGVector) -> CGVector {
-    let length = hypot(v.dx, v.dy)
-    guard length > 0 else { return .zero }
-    return CGVector(dx: -v.dx / length * labelShift, dy: -v.dy / length * labelShift)
+  /// Frame (relative to the ring centre) of the selected bubble's name label: a tab hanging off the bubble's outer
+  /// shoulder, clear of the file image under the pointer. Right half → extends right, left half → left (top and
+  /// bottom → right); upper half → top edges aligned, lower half → bottom edges aligned, so it points out of the ring.
+  public static func labelFrame(bubbleCenter c: CGVector, bubbleRadius r: CGFloat, angle: Double, size: CGSize) -> CGRect {
+    let x = cos(angle) > -1e-9 ? c.dx + r - labelTuck : c.dx - r + labelTuck - size.width
+    let y = sin(angle) > -1e-9 ? c.dy + r - size.height : c.dy - r
+    return CGRect(origin: CGPoint(x: x, y: y), size: size)
   }
 
   /// Side of the square panel: room for the fully magnified, pushed-out bubble at any count.

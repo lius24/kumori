@@ -6,6 +6,7 @@ import OrbitCore
 final class RingPanel: NSPanel {
   var onDrop: (Bubble, [URL]) -> Void = { _, _ in }
   private let ring: RingView
+  private let label = NameLabelPanel()
   private var hideGeneration = 0
 
   init() {
@@ -23,6 +24,9 @@ final class RingPanel: NSPanel {
       onDrop(bubble, urls)
     }
     ring.onFinished = { [unowned self] in hide(animated: true) }
+    ring.onLabel = { [unowned self] bubble, rect in
+      label.show(bubble, in: convertToScreen(ring.convert(rect, to: nil)))
+    }
   }
 
   override var canBecomeKey: Bool { false }
@@ -43,6 +47,7 @@ final class RingPanel: NSPanel {
   /// Animated: the chosen bubble swells, the rest shrink, everything fades (~0.16 s), then the panel leaves.
   func hide(animated: Bool = false) {
     hideGeneration += 1
+    label.hide()
     guard isVisible else { return }
     guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
       orderOut(nil)
@@ -92,8 +97,9 @@ final class RingPanel: NSPanel {
 final class RingView: NSView {
   var onDrop: (Bubble, [URL]) -> Void = { _, _ in }
   var onFinished: () -> Void = {}
+  /// The selected bubble's name and where to show it (view coordinates), or nil to hide it.
+  var onLabel: (Bubble?, NSRect) -> Void = { _, _ in }
   private var bubbles: [BubbleView] = []
-  private let nameLabel = NameLabel()
   private var angles: [Double] = []
   private var diameter: CGFloat = 54
   private var radius: CGFloat = 58
@@ -105,7 +111,6 @@ final class RingView: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)
     registerForDraggedTypes([.fileURL])
-    addSubview(nameLabel)
   }
 
   required init?(coder: NSCoder) { fatalError("not used") }
@@ -159,8 +164,14 @@ final class RingView: NSView {
                        selected: i == index)
       bubbles[i].layer?.zPosition = scales[i]  // the most magnified bubble draws on top
     }
-    let shift = v.map(RingGeometry.labelOffset) ?? .zero
-    nameLabel.show(index.map { bubbles[$0].bubble }, at: NSPoint(x: center.x + shift.dx, y: center.y + shift.dy))
+    if let i = index {
+      let o = RingGeometry.center(angle: angles[i], radius: radius, diameter: diameter, scale: scales[i])
+      let r = RingGeometry.labelFrame(bubbleCenter: o, bubbleRadius: diameter * scales[i] / 2, angle: angles[i],
+                                      size: NameLabelPanel.size(for: bubbles[i].bubble))
+      onLabel(bubbles[i].bubble, r.offsetBy(dx: center.x, dy: center.y))
+    } else {
+      onLabel(nil, .zero)
+    }
     if index != before, v != nil {
       NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
