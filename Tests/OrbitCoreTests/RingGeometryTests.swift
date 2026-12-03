@@ -110,3 +110,12 @@ import Testing
   #expect(up(outer + 2) == nil)       // and re-entry must be clearly inside
   #expect(up(outer - 6) == 0)
 }
+
+/// The selected bubble's name sits near the centre, on the side away from the pointer (and the file image under it).
+@Test func nameLabelSitsOppositeThePointer() {
+  let o = RingGeometry.labelOffset(pointerOffset: CGVector(dx: 30, dy: 40))  // pointer up-right, 50 pt out
+  #expect(abs(hypot(o.dx, o.dy) - RingGeometry.labelShift) < 0.001)
+  #expect(abs(o.dx - (-0.6 * RingGeometry.labelShift)) < 0.001)
+  #expect(abs(o.dy - (-0.8 * RingGeometry.labelShift)) < 0.001)
+  #expect(RingGeometry.labelOffset(pointerOffset: .zero) == .zero)
+}
