@@ -1,72 +1,94 @@
 // Draws Orbit's app icon and writes an .iconset folder.
 // Usage: swift scripts/make-icon.swift <output.iconset>
-// Motif: a centre dot with glass bubbles orbiting it, on a deep slate-teal squircle.
+// Motif: the ring as it looks in use — five cream bubbles around a small centre, the upper-right one magnified
+// Dock-style — on a Dark Lava (#47423A) squircle. Five bubbles, not more, so it still reads at 16–32 px.
 import AppKit
 
 let out = URL(filePath: CommandLine.arguments[1])
 try? FileManager.default.removeItem(at: out)
 try! FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 
-func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
-  CGColor(srgbRed: CGFloat((hex >> 16) & 0xff) / 255, green: CGFloat((hex >> 8) & 0xff) / 255,
-          blue: CGFloat(hex & 0xff) / 255, alpha: a)
+let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
+func hex(_ h: UInt32, _ a: CGFloat = 1) -> CGColor {
+  CGColor(srgbRed: CGFloat((h >> 16) & 255) / 255, green: CGFloat((h >> 8) & 255) / 255, blue: CGFloat(h & 255) / 255, alpha: a)
+}
+func gradient(_ colors: [CGColor]) -> CGGradient {
+  CGGradient(colorsSpace: srgb, colors: colors as CFArray, locations: nil)!
 }
 
-func drawIcon(_ ctx: CGContext, side s: CGFloat) {
-  let k = s / 1024
-  ctx.scaleBy(x: k, y: k)
-  // macOS icon grid: 824 pt body centred in 1024, continuous-ish corners.
-  let body = CGRect(x: 100, y: 100, width: 824, height: 824)
-  let shape = CGPath(roundedRect: body, cornerWidth: 185, cornerHeight: 185, transform: nil)
-
-  ctx.saveGState()
-  ctx.setShadow(offset: CGSize(width: 0, height: -10), blur: 28, color: rgb(0x000000, 0.35))
-  ctx.addPath(shape); ctx.setFillColor(rgb(0x0E2F37)); ctx.fillPath()
-  ctx.restoreGState()
-
-  ctx.saveGState()
-  ctx.addPath(shape); ctx.clip()
-  let bg = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [rgb(0x1F5E68), rgb(0x0B262D)] as CFArray,
-                      locations: [0, 1])!
-  ctx.drawLinearGradient(bg, start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 100), options: [])
-  let glow = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [rgb(0x9FE0D4, 0.22), rgb(0x9FE0D4, 0)] as CFArray,
-                        locations: [0, 1])!
-  ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 400, y: 700), startRadius: 0,
-                         endCenter: CGPoint(x: 400, y: 700), endRadius: 520, options: [])
-
-  let c = CGPoint(x: 512, y: 512), r: CGFloat = 250
-  ctx.setStrokeColor(rgb(0xFFFFFF, 0.16)); ctx.setLineWidth(6)
-  ctx.strokeEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-
-  // Bubbles: index 0 at top, clockwise; the one at the upper right is "selected".
-  let angles: [CGFloat] = [90, 0, -90, 180].map { $0 * .pi / 180 }
-  for (i, a) in angles.enumerated() {
-    let p = CGPoint(x: c.x + r * cos(a), y: c.y + r * sin(a))
-    let br: CGFloat = i == 1 ? 92 : 74
-    let rect = CGRect(x: p.x - br, y: p.y - br, width: 2 * br, height: 2 * br)
-    ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -8), blur: 18, color: rgb(0x000000, 0.28))
-    ctx.setFillColor(i == 1 ? rgb(0x8FDCCB) : rgb(0xF4F1EA, 0.86))
-    ctx.fillEllipse(in: rect)
-    ctx.restoreGState()
-    ctx.saveGState()
-    ctx.addEllipse(in: rect); ctx.clip()
-    let sheen = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [rgb(0xFFFFFF, 0.55), rgb(0xFFFFFF, 0)] as CFArray,
-                           locations: [0, 1])!
-    ctx.drawLinearGradient(sheen, start: CGPoint(x: p.x, y: p.y + br), end: CGPoint(x: p.x, y: p.y), options: [])
-    ctx.restoreGState()
+/// Continuous-corner squircle (superellipse, n = 5), close to Apple's icon shape.
+func squircle(_ r: CGRect) -> CGPath {
+  let p = CGMutablePath(), n = 5.0
+  for i in 0...720 {
+    let t = Double(i) / 720 * 2 * .pi, c = cos(t), s = sin(t)
+    let pt = CGPoint(x: r.midX + r.width / 2 * CGFloat(copysign(pow(abs(c), 2 / n), c)),
+                     y: r.midY + r.height / 2 * CGFloat(copysign(pow(abs(s), 2 / n), s)))
+    i == 0 ? p.move(to: pt) : p.addLine(to: pt)
   }
-  ctx.setFillColor(rgb(0xF4F1EA))
-  ctx.fillEllipse(in: CGRect(x: c.x - 44, y: c.y - 44, width: 88, height: 88))
-  ctx.restoreGState()
+  p.closeSubpath()
+  return p
 }
 
-for (name, px) in [("16x16", 16), ("16x16@2x", 32), ("32x32", 32), ("32x32@2x", 64), ("128x128", 128),
-                   ("128x128@2x", 256), ("256x256", 256), ("256x256@2x", 512), ("512x512", 512), ("512x512@2x", 1024)] {
-  let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0,
-                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-  drawIcon(ctx, side: CGFloat(px))
-  let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
-  try! rep.representation(using: .png, properties: [:])!.write(to: out.appending(path: "icon_\(name).png"))
+/// A bubble: soft drop shadow, vertical body gradient, specular sheen, thin rim light.
+func bubble(_ ctx: CGContext, _ c: CGPoint, _ r: CGFloat, top: UInt32, bottom: UInt32) {
+  let rect = CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)
+  ctx.saveGState()
+  ctx.setShadow(offset: CGSize(width: 0, height: -r * 0.14), blur: r * 0.42, color: hex(0x000000, 0.34))
+  ctx.setFillColor(hex(bottom)); ctx.fillEllipse(in: rect)
+  ctx.restoreGState()
+  ctx.saveGState(); ctx.addEllipse(in: rect); ctx.clip()
+  ctx.drawLinearGradient(gradient([hex(top), hex(bottom)]), start: CGPoint(x: c.x, y: c.y + r), end: CGPoint(x: c.x, y: c.y - r), options: [])
+  let s = CGPoint(x: c.x - r * 0.28, y: c.y + r * 0.42)
+  ctx.drawRadialGradient(gradient([hex(0xFFFFFF, 0.6), hex(0xFFFFFF, 0)]), startCenter: s, startRadius: 0, endCenter: s,
+                         endRadius: r * 0.78, options: [])
+  ctx.restoreGState()
+  ctx.setStrokeColor(hex(0xFFFFFF, 0.5)); ctx.setLineWidth(max(1, r * 0.04))
+  ctx.strokeEllipse(in: rect.insetBy(dx: r * 0.03, dy: r * 0.03))
+}
+
+func drawIcon(_ ctx: CGContext) {
+  let body = CGRect(x: 100, y: 100, width: 824, height: 824), shape = squircle(body)
+  ctx.saveGState()
+  ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 30, color: hex(0x000000, 0.30))
+  ctx.addPath(shape); ctx.setFillColor(hex(0x332F29)); ctx.fillPath()
+  ctx.restoreGState()
+
+  ctx.saveGState(); ctx.addPath(shape); ctx.clip()
+  ctx.drawLinearGradient(gradient([hex(0x5C564C), hex(0x332F29)]), start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 100), options: [])
+  let g = CGPoint(x: 380, y: 760)
+  ctx.drawRadialGradient(gradient([hex(0xFFF1DC, 0.10), hex(0xFFF1DC, 0)]), startCenter: g, startRadius: 0, endCenter: g,
+                         endRadius: 560, options: [])
+
+  // Five bubbles, Dock-style magnification towards 18° (upper right); the magnified one is pushed outward.
+  let c = CGPoint(x: 500, y: 500), ringR: CGFloat = 228, base: CGFloat = 64, peak: CGFloat = 128, focus = 18.0
+  var items: [(CGPoint, CGFloat, Bool)] = []
+  for i in 0..<5 {
+    let a = 90 - Double(i) * 72
+    let d = abs(remainder(a - focus, 360)) / 72
+    let r = base + (peak - base) * CGFloat(max(0, 1 - d / 1.5))
+    let rad = a * .pi / 180, push = (r - base) * 0.55
+    items.append((CGPoint(x: c.x + (ringR + push) * cos(rad), y: c.y + (ringR + push) * sin(rad)), r, d < 0.01))
+  }
+  for (p, r, chosen) in items.sorted(by: { $0.1 < $1.1 }) {
+    chosen ? bubble(ctx, p, r, top: 0xFBF7F0, bottom: 0xE2D8C7) : bubble(ctx, p, r, top: 0xE9E2D6, bottom: 0xC9BEAD)
+  }
+  bubble(ctx, c, 46, top: 0xD9CDB9, bottom: 0xB5A893)
+  ctx.restoreGState()
+
+  ctx.addPath(squircle(body.insetBy(dx: 1.5, dy: 1.5)))
+  ctx.setStrokeColor(hex(0xFFFFFF, 0.16)); ctx.setLineWidth(3); ctx.strokePath()
+}
+
+for (points, scales) in [(16, [1, 2]), (32, [1, 2]), (128, [1, 2]), (256, [1, 2]), (512, [1, 2])] {
+  for scale in scales {
+    let px = points * scale
+    let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: srgb,
+                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    ctx.scaleBy(x: CGFloat(px) / 1024, y: CGFloat(px) / 1024)
+    drawIcon(ctx)
+    let name = scale == 1 ? "icon_\(points)x\(points).png" : "icon_\(points)x\(points)@2x.png"
+    try! NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!
+      .write(to: out.appending(path: name))
+  }
 }
 print("wrote \(out.path)")

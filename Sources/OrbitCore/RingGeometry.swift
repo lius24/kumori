@@ -34,6 +34,17 @@ public enum RingGeometry {
     return radius(count: count) + (peakScale - 1) * d / 2 + peakScale * d / 2
   }
 
+  /// How far from the centre the selected bubble's name label sits, away from the pointer.
+  public static let labelShift: CGFloat = 12
+
+  /// Offset of the name label from the ring centre: `labelShift` points directly away from the pointer, so the file
+  /// image being dragged (which follows the pointer) never covers it.
+  public static func labelOffset(pointerOffset v: CGVector) -> CGVector {
+    let length = hypot(v.dx, v.dy)
+    guard length > 0 else { return .zero }
+    return CGVector(dx: -v.dx / length * labelShift, dy: -v.dy / length * labelShift)
+  }
+
   /// Side of the square panel: room for the fully magnified, pushed-out bubble at any count.
   public static var panelSide: CGFloat {
     (2 * (1...maxBubbles).map(outerReach).max()! + 16).rounded(.up)

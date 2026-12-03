@@ -93,6 +93,7 @@ final class RingView: NSView {
   var onDrop: (Bubble, [URL]) -> Void = { _, _ in }
   var onFinished: () -> Void = {}
   private var bubbles: [BubbleView] = []
+  private let nameLabel = NameLabel()
   private var angles: [Double] = []
   private var diameter: CGFloat = 54
   private var radius: CGFloat = 58
@@ -104,6 +105,7 @@ final class RingView: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)
     registerForDraggedTypes([.fileURL])
+    addSubview(nameLabel)
   }
 
   required init?(coder: NSCoder) { fatalError("not used") }
@@ -157,6 +159,8 @@ final class RingView: NSView {
                        selected: i == index)
       bubbles[i].layer?.zPosition = scales[i]  // the most magnified bubble draws on top
     }
+    let shift = v.map(RingGeometry.labelOffset) ?? .zero
+    nameLabel.show(index.map { bubbles[$0].bubble }, at: NSPoint(x: center.x + shift.dx, y: center.y + shift.dy))
     if index != before, v != nil {
       NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
