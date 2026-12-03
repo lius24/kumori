@@ -4,15 +4,20 @@ import UserNotifications
 
 /// System notifications: failures, Word fallbacks, and results that land somewhere other than next to the original
 /// (clipboard, ~/Downloads, the Trash — the last with a 放回 button). Ordinary conversions stay silent.
+/// Failures of a batch are always one notification, never one per file.
 @MainActor
 final class Notifier: NSObject {
   /// Called when the user presses 放回 on a trash notification.
   var onPutBack: ([TrashedItem]) -> Void = { _ in }
+  /// Called with the notification's id when the user presses 复制 on a "ready to copy" notification.
+  var onCopy: (String) -> Void = { _ in }
   /// Whether banners can appear — without them there is no 放回, so the ring hides 废纸篓. Refreshed on every drag.
   private(set) var canShowAlerts = false
 
   private nonisolated static let trashCategory = "trash"
   private nonisolated static let putBackAction = "putBack"
+  private nonisolated static let copyCategory = "copy"
+  private nonisolated static let copyAction = "copy"
   private nonisolated static let itemsKey = "items"
 
   func start() {
@@ -21,6 +26,9 @@ final class Notifier: NSObject {
     center.setNotificationCategories([
       UNNotificationCategory(identifier: Self.trashCategory,
                              actions: [UNNotificationAction(identifier: Self.putBackAction, title: "放回")],
+                             intentIdentifiers: []),
+      UNNotificationCategory(identifier: Self.copyCategory,
+                             actions: [UNNotificationAction(identifier: Self.copyAction, title: "复制")],
                              intentIdentifiers: []),
     ])
     center.requestAuthorization(options: [.alert]) { granted, error in
@@ -36,21 +44,38 @@ final class Notifier: NSObject {
     }
   }
 
+  /// One notification for any number of failed files: "a.png 等 3 个：reason".
+  func failures(_ title: String, _ failures: [FileFailure], id: String? = nil) {
+    guard !failures.isEmpty else { return }
+    post(title: failures.count == 1 ? title : "\(title)（\(failures.count) 个）", body: failureSummary(failures), id: id, log: true)
+  }
+
   func failure(_ file: URL, _ error: Error) {
-    post(title: "转换失败", body: "\(file.lastPathComponent)：\(error.localizedDescription)", log: true)
+    failures("转换失败", [FileFailure(url: file, reason: error.localizedDescription)])
   }
 
   func fallback(_ file: URL) {
     post(title: "已改用系统方式转换", body: "\(file.lastPathComponent)：未能用 Word 转换，排版可能有出入", log: true)
   }
 
-  func copiedText(_ text: String) {
-    let s = textSummary(text)
-    post(title: "已复制识别出的文字", body: "\(s.characters) 个字 · \(s.preview)")
+  /// "正在…" for a job that is taking a while; the result posted later with the same `id` replaces it.
+  func working(_ title: String, id: String) {
+    post(title: title, body: "完成后会放进剪贴板", id: id)
   }
 
-  func copiedImages(_ count: Int) {
-    post(title: "已复制 \(count) 张图片", body: "可以直接粘贴到聊天或文档里")
+  func copiedText(_ text: String, skipped: [FileFailure], id: String) {
+    let s = textSummary(text)
+    post(title: "已复制识别出的文字", body: "\(s.characters) 个字 · \(s.preview)" + Self.skippedLine(skipped), id: id)
+  }
+
+  func copiedImages(_ count: Int, skipped: [FileFailure], id: String) {
+    post(title: "已复制 \(count) 张图片", body: "可以直接粘贴到聊天或文档里" + Self.skippedLine(skipped), id: id)
+  }
+
+  /// The result is ready, but the user copied something else meanwhile: don't overwrite it, offer 复制 instead.
+  func readyToCopy(_ title: String, _ detail: String, skipped: [FileFailure], id: String) {
+    post(title: title, body: "\(detail)\n期间你复制了别的内容，没有覆盖它。点“复制”再放进剪贴板。" + Self.skippedLine(skipped),
+         category: Self.copyCategory, id: id)
   }
 
   func savedToDownloads(_ urls: [URL]) {
@@ -63,12 +88,20 @@ final class Notifier: NSObject {
          userInfo: [Self.itemsKey: data])
   }
 
-  func restoredRenamed(_ original: URL, as restored: URL) {
-    post(title: "已放回为“\(restored.lastPathComponent)”", body: "原位置已经有同名的“\(original.lastPathComponent)”，没有覆盖它")
+  /// Items that came back under another name because the original name was taken.
+  func restoredRenamed(_ renamed: [(original: URL, restored: URL)]) {
+    guard let first = renamed.first else { return }
+    if renamed.count == 1 {
+      post(title: "已放回为“\(first.restored.lastPathComponent)”",
+           body: "原位置已经有同名的“\(first.original.lastPathComponent)”，没有覆盖它")
+    } else {
+      post(title: "已放回，其中 \(renamed.count) 个改了名",
+           body: "原位置已经有同名文件，没有覆盖：\(Self.names(renamed.map(\.restored)))")
+    }
   }
 
-  func actionFailed(_ title: String, _ url: URL, _ error: Error) {
-    post(title: title, body: "\(url.lastPathComponent)：\(error.localizedDescription)", log: true)
+  private static func skippedLine(_ skipped: [FileFailure]) -> String {
+    skipped.isEmpty ? "" : "\n跳过了读不出的文件：\(failureSummary(skipped))"
   }
 
   private static func names(_ urls: [URL]) -> String {
@@ -76,14 +109,16 @@ final class Notifier: NSObject {
     return urls.count == 1 ? first : "\(first) 等 \(urls.count) 个项目"
   }
 
-  private func post(title: String, body: String, category: String? = nil, userInfo: [String: Any] = [:], log: Bool = false) {
+  private func post(title: String, body: String, category: String? = nil, userInfo: [String: Any] = [:],
+                    id: String? = nil, log: Bool = false) {
     let content = UNMutableNotificationContent()
     content.title = title
     content.body = body
     if let category { content.categoryIdentifier = category }
     content.userInfo = userInfo
     if log { OrbitLog.write("notify: \(title) — \(body)") }
-    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)) { error in
+    let request = UNNotificationRequest(identifier: id ?? UUID().uuidString, content: content, trigger: nil)
+    UNUserNotificationCenter.current().add(request) { error in
       if let error { OrbitLog.write("notification failed: \(error)") }
     }
   }
@@ -99,9 +134,16 @@ extension Notifier: UNUserNotificationCenterDelegate {
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                           withCompletionHandler completionHandler: @escaping () -> Void) {
     defer { completionHandler() }
-    guard response.actionIdentifier == Self.putBackAction,
-          let data = response.notification.request.content.userInfo[Self.itemsKey] as? Data,
-          let items = try? JSONDecoder().decode([TrashedItem].self, from: data) else { return }
-    Task { @MainActor in self.onPutBack(items) }
+    switch response.actionIdentifier {
+    case Self.putBackAction:
+      guard let data = response.notification.request.content.userInfo[Self.itemsKey] as? Data,
+            let items = try? JSONDecoder().decode([TrashedItem].self, from: data) else { return }
+      Task { @MainActor in self.onPutBack(items) }
+    case Self.copyAction:
+      let id = response.notification.request.identifier
+      Task { @MainActor in self.onCopy(id) }
+    default:
+      return
+    }
   }
 }

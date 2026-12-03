@@ -65,3 +65,21 @@ private func input(_ url: URL) -> DropInput { DropInput(url: url, format: Format
   #expect(s.preview == "ab c d")
   #expect(textSummary(String(repeating: "字", count: 40)).preview == String(repeating: "字", count: 30) + "…")
 }
+
+/// M3: one unreadable file doesn't throw away the rest of the batch.
+@Test func badFileDoesNotSinkTheBatch() async throws {
+  let dir = Fixtures.tempDir(), good = dir.appending(path: "good.png"), bad = dir.appending(path: "bad.png")
+  Fixtures.write(textImage("Orbit 2026"), to: good, type: .png)
+  try Data("not an image".utf8).write(to: bad)
+  let result = try await TextRecognizer().recognize([input(bad), input(good)])
+  #expect(result.text.contains("Orbit"))
+  #expect(result.failed.map(\.url) == [bad])
+}
+
+/// M7: several failures read as one notification line.
+@Test func failureSummaryNamesTheFirstAndCounts() {
+  let a = URL(filePath: "/x/a.txt"), b = URL(filePath: "/x/b.txt"), c = URL(filePath: "/x/c.txt")
+  #expect(failureSummary([FileFailure(url: a, reason: "坏了")]) == "a.txt：坏了")
+  #expect(failureSummary([FileFailure(url: a, reason: "坏了"), FileFailure(url: b, reason: "别的"),
+                          FileFailure(url: c, reason: "又一个")]) == "a.txt 等 3 个：坏了")
+}

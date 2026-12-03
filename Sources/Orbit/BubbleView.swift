@@ -27,6 +27,7 @@ final class BubbleView: NSView {
     glass.material = .popover
     glass.blendingMode = .behindWindow
     glass.state = .active
+    glass.maskImage = Self.circleMask
     fill.wantsLayer = true
     fill.alphaValue = 0
     fill.layer?.backgroundColor = (bubble == .trash ? NSColor.systemRed : Palette.accent).cgColor
@@ -83,11 +84,12 @@ final class BubbleView: NSView {
     super.layout()
     let b = bounds
     glass.frame = b
-    glass.maskImage = Self.circleMask(size: b.size)
     fill.frame = b
     fill.layer?.cornerRadius = b.width / 2
     let k = b.width / 54  // type and icons scale with the bubble
-    title.font = .systemFont(ofSize: 13 * k, weight: .semibold)
+    // Magnification resizes the bubble on every pointer move; only swap the font when the size moved half a point.
+    let fontSize = (13 * k * 2).rounded() / 2
+    if fontSize != title.font?.pointSize { title.font = .systemFont(ofSize: fontSize, weight: .semibold) }
     let titleH = 17 * k
     title.frame = NSRect(x: 2, y: (b.height - titleH) / 2, width: b.width - 4, height: titleH)
     let iconSide = b.width * 0.46
@@ -141,11 +143,15 @@ final class BubbleView: NSView {
     layer.add(a, forKey: "out")
   }
 
-  private static func circleMask(size: NSSize) -> NSImage {
-    NSImage(size: size, flipped: false) { rect in
+  /// One mask for every size: a circle stretched over a square stays a circle, and the drawing handler renders it
+  /// crisply at whatever size it is drawn — so magnifying no longer builds a new mask image on every pointer move.
+  private static let circleMask: NSImage = {
+    let image = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
       NSColor.black.setFill()
       NSBezierPath(ovalIn: rect).fill()
       return true
     }
-  }
+    image.resizingMode = .stretch
+    return image
+  }()
 }
