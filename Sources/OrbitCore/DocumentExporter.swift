@@ -35,6 +35,7 @@ public struct WordExporter: DocumentPDFExporting {
         return .word
       } catch {
         // fall through to the system renderer; the caller tells the user layout may differ
+        OrbitLog.write("Word export failed for \(source.lastPathComponent): \(error.localizedDescription) [\(error)]")
       }
     }
     try await Self.exportWithSystem(source, to: destination)

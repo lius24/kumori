@@ -1,8 +1,22 @@
 import Foundation
 
+/// Where outputs go when the source sits somewhere the user can't see (see `outputDirectory`).
+public var defaultFallbackDirectory: URL {
+  FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+    ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Downloads")
+}
+
+/// The folder an output for `source` goes in: normally the source's own folder. Files dragged out of Photos live
+/// inside the library package; their outputs go to `fallback` so Orbit never writes into Photos' private data.
+public func outputDirectory(for source: URL, fallback: URL = defaultFallbackDirectory) -> URL {
+  let insidePhotos = source.pathComponents.contains { $0.lowercased().hasSuffix(".photoslibrary") }
+  return insidePhotos ? fallback : source.deletingLastPathComponent()
+}
+
 /// Output next to `source` with a new extension; adds " 2", " 3", … Finder-style when taken. Never overwrites.
-public func uniqueOutputURL(for source: URL, fileExtension: String, isTaken: (URL) -> Bool) -> URL {
-  let dir = source.deletingLastPathComponent()
+public func uniqueOutputURL(for source: URL, fileExtension: String, fallbackDirectory: URL = defaultFallbackDirectory,
+                            isTaken: (URL) -> Bool) -> URL {
+  let dir = outputDirectory(for: source, fallback: fallbackDirectory)
   let stem = source.deletingPathExtension().lastPathComponent
   var n = 1
   while true {
@@ -15,10 +29,11 @@ public func uniqueOutputURL(for source: URL, fileExtension: String, isTaken: (UR
 
 /// Unique outputs for a batch, so two sources with the same stem never get the same output.
 /// Names are compared case-insensitively, like the default APFS volume does.
-public func plannedOutputs(for sources: [URL], fileExtension: String, isTaken: (URL) -> Bool) -> [URL] {
+public func plannedOutputs(for sources: [URL], fileExtension: String, fallbackDirectory: URL = defaultFallbackDirectory,
+                           isTaken: (URL) -> Bool) -> [URL] {
   var reserved = Set<String>()
   return sources.map { src in
-    let url = uniqueOutputURL(for: src, fileExtension: fileExtension) { isTaken($0) || reserved.contains($0.path.lowercased()) }
+    let url = uniqueOutputURL(for: src, fileExtension: fileExtension, fallbackDirectory: fallbackDirectory) { isTaken($0) || reserved.contains($0.path.lowercased()) }
     reserved.insert(url.path.lowercased())
     return url
   }
