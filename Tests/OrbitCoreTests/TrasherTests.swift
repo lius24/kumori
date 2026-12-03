@@ -106,3 +106,50 @@ func putBackFolderKeepsTheWholeName(name: String, expected: String) throws {
   try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
   #expect(trasher.putBack(trashed).restored.map(\.lastPathComponent) == [expected])
 }
+
+/// M1: when the Trash is on another volume than the original location, put back still works (move onto the target
+/// volume first, then the exclusive rename).
+@Test func relocateFallsBackAcrossVolumes() throws {
+  let dir = Fixtures.tempDir(), src = dir.appending(path: "trashed.txt"), dest = dir.appending(path: "a.txt")
+  try write("hello", src)
+  try write("taken", dest)
+  var calls = 0
+  let landed = try relocateExclusive(src, to: dest) { s, d in
+    calls += 1
+    if calls == 1 { throw ConversionError.crossVolume }
+    return try moveExclusive(s, to: d)
+  }
+  #expect(landed.lastPathComponent == "a 2.txt")
+  #expect(try read(landed) == "hello")
+  #expect(try read(dest) == "taken")
+  #expect(!FileManager.default.fileExists(atPath: src.path))
+  #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted() == ["a 2.txt", "a.txt"])  // no temp left
+}
+
+/// M2: an old 放回 must not move a different file that later landed at the same Trash path.
+@Test func stalePutBackLeavesALaterItemAlone() throws {
+  let (trasher, _) = fakeTrasher()
+  let file = Fixtures.tempDir().appending(path: "a.txt")
+  try write("first", file)
+  let item = try #require(trasher.trash([file]).trashed.first)
+  #expect(item.fileNumber != nil)
+  try FileManager.default.removeItem(at: item.trashed)   // Trash emptied …
+  try write("second", item.trashed)                       // … and another item trashed under the same name
+  let back = trasher.putBack([item])
+  #expect(back.restored.isEmpty)
+  #expect(back.failed.count == 1)
+  #expect(!FileManager.default.fileExists(atPath: file.path))
+  #expect(try read(item.trashed) == "second")
+}
+
+/// Notifications posted by older builds (no file number) still put back.
+@Test func putBackWithoutFileNumber() throws {
+  let (trasher, _) = fakeTrasher()
+  let file = Fixtures.tempDir().appending(path: "a.txt")
+  try write("x", file)
+  let item = try #require(trasher.trash([file]).trashed.first)
+  let old = try JSONDecoder().decode([TrashedItem].self, from: Data("""
+    [{"original":"\(item.original.absoluteString)","trashed":"\(item.trashed.absoluteString)"}]
+    """.utf8))
+  #expect(trasher.putBack(old).restored == [file])
+}
