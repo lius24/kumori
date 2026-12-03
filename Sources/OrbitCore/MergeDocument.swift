@@ -56,18 +56,17 @@ public final class MergeDocument {
 
   public var subtitle: String { "\(readyPageCount) 页 · 来自 \(inputs.count) 个文件" }
 
-  /// Images and PDFs appear immediately; each document shows a loading placeholder until converted.
+  /// PDFs appear immediately; images and documents show a loading placeholder until prepared. Image decoding
+  /// runs off the main thread so the window and Orbit's drag monitors stay responsive.
   public func load() async {
+    var images: [(UUID, DropInput)] = []
     var placeholders: [(UUID, DropInput)] = []
     for input in inputs {
       switch input.format {
       case _ where input.format.isImage:
-        do {
-          let (image, _) = try converter.uprightImage(from: input.url)
-          pages.append(page(input.url, 0, .ready(try PDFMaker.imagePage(image, paper: .original))))
-        } catch {
-          pages.append(page(input.url, 0, .failed(error.localizedDescription)))
-        }
+        let placeholder = page(input.url, 0, .loading)
+        pages.append(placeholder)
+        images.append((placeholder.id, input))
       case .pdf:
         if let pdf = PDFDocument(url: input.url), pdf.pageCount > 0 {
           openDocuments.append(pdf)
@@ -81,7 +80,22 @@ public final class MergeDocument {
         placeholders.append((placeholder.id, input))
       }
     }
+    for (id, input) in images { await prepareImage(placeholder: id, input: input) }
     for (id, input) in placeholders { await expandDocument(placeholder: id, input: input) }
+  }
+
+  private func prepareImage(placeholder id: UUID, input: DropInput) async {
+    let converter = self.converter
+    let state: State
+    do {
+      let data = try await Task.detached { try PDFMaker.imagePageData(source: input.url, converter: converter) }.value
+      guard let pdf = PDFDocument(data: data), let p = pdf.page(at: 0) else { throw ConversionError.unreadable(input.url) }
+      openDocuments.append(pdf)   // a PDFPage must keep its document alive
+      state = .ready(p)
+    } catch {
+      state = .failed(error.localizedDescription)
+    }
+    if let index = pages.firstIndex(where: { $0.id == id }) { pages[index].state = state }
   }
 
   private func expandDocument(placeholder id: UUID, input: DropInput) async {
@@ -149,10 +163,14 @@ public final class MergeDocument {
       groups[p.source]!.insert(page, at: groups[p.source]!.pageCount)
     }
     let destinations = plannedOutputs(for: order, fileExtension: "pdf", isTaken: fileExists)
+    var written: [URL] = []
     for (source, dest) in zip(order, destinations) {
-      guard groups[source]!.write(to: dest) else { throw ConversionError.writeFailed(dest) }
+      let temp = temporarySibling(of: dest)
+      defer { try? FileManager.default.removeItem(at: temp) }
+      guard groups[source]!.write(to: temp) else { throw ConversionError.writeFailed(dest) }
+      written.append(try commitExclusive(temp, to: dest))
     }
-    return destinations
+    return written
   }
 
   private func outputPage(_ p: Page) -> PDFPage? {

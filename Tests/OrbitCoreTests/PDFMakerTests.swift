@@ -63,3 +63,33 @@ private func close(_ a: CGSize, _ w: CGFloat, _ h: CGFloat) -> Bool { abs(a.widt
 @Test func paperTitles() {
   #expect(PaperSize.allCases.map(\.title) == ["Letter", "A4", "跟随原尺寸"])
 }
+
+/// Real-world case: ImageIO decodes HEIC with an alpha channel even when the photo is opaque.
+@Test func opaqueHEICEmbedsAsJPEG() throws {
+  let dir = Fixtures.tempDir(), src = dir.appending(path: "IMG.HEIC")
+  Fixtures.write(Fixtures.image(width: 1200, height: 900), to: src, type: .heic)
+  let (image, _) = try ImageConverter().uprightImage(from: src)
+  let page = try PDFMaker.imagePage(image, paper: .letter)
+  let images = imageXObjects(page)
+  #expect(!images.isEmpty)
+  #expect(images.allSatisfy { $0.1 == "DCTDecode" })
+}
+
+/// Background-safe variant used by the merge window: returns PDF bytes (Sendable), not PDFKit objects.
+@Test func imagePageDataIsOnePageAtOriginalAspect() throws {
+  let dir = Fixtures.tempDir(), src = dir.appending(path: "w.png")
+  Fixtures.write(Fixtures.image(width: 2000, height: 1000), to: src, type: .png)
+  let data = try PDFMaker.imagePageData(source: src, converter: ImageConverter())
+  let doc = try #require(PDFDocument(data: data))
+  #expect(doc.pageCount == 1)
+  #expect(close(size(doc.page(at: 0)!), 792, 396))
+}
+
+/// A page cropped in Preview must stay cropped: fitting uses the cropBox, not the mediaBox.
+@Test func fittingRespectsCropBox() throws {
+  let page = try PDFMaker.renderPage(size: CGSize(width: 612, height: 792)) { ctx in
+    ctx.setFillColor(.black); ctx.fill(CGRect(x: 0, y: 0, width: 612, height: 792))
+  }
+  page.setBounds(CGRect(x: 0, y: 0, width: 400, height: 200), for: .cropBox)   // landscape crop of a portrait page
+  #expect(close(size(PDFMaker.fittedPage(page, paper: .letter)), 792, 612))
+}
