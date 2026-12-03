@@ -96,9 +96,9 @@ final class RingView: NSView {
   private var angles: [Double] = []
   private var diameter: CGFloat = 54
   private var radius: CGFloat = 58
-  private var selectedIndex: Int?
-  /// 废纸篓's index, selected only with a deliberate aim (see `RingGeometry.selectedIndex`).
-  private var guarded: Set<Int> = []
+  /// Selection with hysteresis; 废纸篓 is guarded (deliberate aim and reach only).
+  private var tracker = SelectionTracker(angles: [])
+  private var selectedIndex: Int? { tracker.selected }
   var hasSelection: Bool { selectedIndex != nil }
 
   override init(frame: NSRect) {
@@ -116,9 +116,8 @@ final class RingView: NSView {
     angles = placed.map(\.angle)
     diameter = RingGeometry.restingDiameter(count: placed.count)
     radius = RingGeometry.radius(count: placed.count)
-    selectedIndex = nil
     bubbles = placed.map { BubbleView(bubble: $0.bubble) }
-    guarded = Set(placed.indices.filter { placed[$0].bubble == .trash })
+    resetTracker()
     bubbles.forEach(addSubview)
     update(pointerOffset: nil)
     layoutSubtreeIfNeeded()
@@ -132,29 +131,31 @@ final class RingView: NSView {
     for (i, b) in bubbles.enumerated() { b.animateOut(chosen: i == selectedIndex, duration: duration) }
   }
 
+  private func resetTracker() {
+    let guarded = Set(bubbles.indices.filter { bubbles[$0].bubble == .trash })
+    tracker = SelectionTracker(angles: angles, guarded: guarded, guardReach: radius - diameter / 2)
+  }
+
   /// Lays the bubbles out for a pointer offset from the centre (nil = resting) and updates the selection.
   /// A change of selection — including into or out of the cancel zone — gives a haptic tick.
+  /// Bubbles are never removed or re-added here: changing the view tree under the pointer makes AppKit send
+  /// draggingExited/Entered, which flickered the selection (and the haptics) at the ring's edge.
   private func update(pointerOffset v: CGVector?) {
-    let index = v.flatMap(select)
+    let before = selectedIndex
+    let index: Int?
+    if let v { index = tracker.update(pointerOffset: v) } else { resetTracker(); index = nil }
     let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let scales = v.map { reduceMotion ? angles.map { _ in 1 } : RingGeometry.scales(pointerOffset: $0, angles: angles, radius: radius) }
       ?? angles.map { _ in 1 }
-    // Draw the most magnified bubble on top of its neighbours.
-    let order = bubbles.indices.sorted { scales[$0] < scales[$1] }
-    for i in order {
+    for i in bubbles.indices {
       let o = RingGeometry.center(angle: angles[i], radius: radius, diameter: diameter, scale: scales[i])
       bubbles[i].apply(center: NSPoint(x: center.x + o.dx, y: center.y + o.dy), diameter: diameter, scale: scales[i],
                        selected: i == index)
-      addSubview(bubbles[i], positioned: .above, relativeTo: nil)
+      bubbles[i].layer?.zPosition = scales[i]  // the most magnified bubble draws on top
     }
-    if index != selectedIndex, v != nil {
+    if index != before, v != nil {
       NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
-    selectedIndex = index
-  }
-
-  private func select(_ v: CGVector) -> Int? {
-    RingGeometry.selectedIndex(pointerOffset: v, angles: angles, guarded: guarded, guardReach: radius - diameter / 2)
   }
 
   private func offset(_ info: NSDraggingInfo) -> CGVector {
@@ -172,7 +173,8 @@ final class RingView: NSView {
   override func draggingExited(_ sender: NSDraggingInfo?) { update(pointerOffset: nil) }
 
   override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-    guard let index = select(offset(sender)) else { return false }
+    // Drop on what is shown as selected — the same hysteresis as while dragging.
+    guard let index = tracker.update(pointerOffset: offset(sender)) else { return false }
     let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     guard !urls.isEmpty else { return false }
     onDrop(bubbles[index].bubble, urls)

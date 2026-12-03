@@ -83,3 +83,50 @@ public enum RingGeometry {
                    y: min(max(cursor.y, f.minY + h), f.maxY - h))
   }
 }
+
+/// Direction-based selection with hysteresis, so a pointer resting on a boundary doesn't flip the selection back
+/// and forth (each flip flashes a bubble and ticks the trackpad). Feed it every pointer position of one drag.
+public struct SelectionTracker {
+  /// How far past a boundary the pointer must go before the selection changes.
+  public static let angleMargin = 5 * Double.pi / 180
+  public static let distanceMargin: CGFloat = 4
+
+  let angles: [Double]
+  let guarded: Set<Int>
+  let guardReach: CGFloat
+  public private(set) var selected: Int?
+
+  public init(angles: [Double], guarded: Set<Int> = [], guardReach: CGFloat = 0) {
+    self.angles = angles
+    self.guarded = guarded
+    self.guardReach = guardReach
+  }
+
+  @discardableResult
+  public mutating func update(pointerOffset v: CGVector) -> Int? {
+    let length = hypot(v.dx, v.dy)
+    let pointer = atan2(Double(v.dy), Double(v.dx))
+    func distance(_ i: Int) -> Double { abs(remainder(pointer - angles[i], 2 * .pi)) }
+    guard let nearest = angles.indices.min(by: { distance($0) < distance($1) }) else { selected = nil; return nil }
+    let margin = Self.angleMargin, dm = Self.distanceMargin
+
+    if let current = selected {
+      let keep: Bool
+      if length < RingGeometry.deadZone - dm {
+        keep = false
+      } else if guarded.contains(current) {
+        keep = distance(current) <= RingGeometry.guardedHalfAngle + margin && length >= guardReach - dm
+      } else {
+        keep = nearest == current || distance(current) - distance(nearest) <= 2 * margin
+      }
+      if keep { return current }
+      selected = nil
+      if length < RingGeometry.deadZone - dm { return nil }
+    }
+    // Nothing selected: enter only when clearly out of the cancel zone, and a guarded bubble only when aimed and reached.
+    guard length >= RingGeometry.deadZone + dm else { return nil }
+    if guarded.contains(nearest), distance(nearest) > RingGeometry.guardedHalfAngle || length < guardReach { return nil }
+    selected = nearest
+    return nearest
+  }
+}

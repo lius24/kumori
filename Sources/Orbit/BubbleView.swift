@@ -52,6 +52,10 @@ final class BubbleView: NSView {
 
   required init?(coder: NSCoder) { fatalError("not used") }
 
+  /// Bubbles are pictures only: the ring view under them receives the drag, so the destination never changes
+  /// as the pointer crosses a bubble.
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
   /// AirDrop and 废纸篓 use Apple's own icons; the other actions use SF Symbols.
   private static func icon(for bubble: Bubble) -> NSImage? {
     switch bubble {
@@ -68,6 +72,7 @@ final class BubbleView: NSView {
     self.diameter = diameter
     self.scale = scale
     let side = diameter * scale
+    let resized = abs(side - frame.width) > 0.25
     frame = NSRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
     let captionAlpha = min(max((scale - 1.25) / 0.1, 0), 1)
     caption.alphaValue = captionAlpha
@@ -82,7 +87,7 @@ final class BubbleView: NSView {
         fill.animator().alphaValue = selected ? 1 : 0
       }
     }
-    needsLayout = true
+    if resized { needsLayout = true }
   }
 
   override func layout() {
