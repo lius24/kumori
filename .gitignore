@@ -5,3 +5,4 @@ dist/
 *.xcodeproj/xcuserdata/
 .swiftpm/
 dist/
+manual-test/
