@@ -50,20 +50,30 @@ public func temporarySibling(of destination: URL) -> URL {
 
 /// Moves `temp` to `destination` without ever replacing an existing file — the check happens atomically at
 /// rename time (RENAME_EXCL). If the name is taken by then, uses "name 2.ext", "name 3.ext", … Returns the final URL.
+/// On failure the temporary file is removed.
 public func commitExclusive(_ temp: URL, to destination: URL) throws -> URL {
+  do {
+    return try moveExclusive(temp, to: destination)
+  } catch {
+    try? FileManager.default.removeItem(at: temp)
+    throw error
+  }
+}
+
+/// Moves a file or folder to `destination` (same volume) without ever replacing anything: atomic RENAME_EXCL,
+/// stepping to "name 2", "name 3", … when taken. Never deletes `source`, even on failure.
+public func moveExclusive(_ source: URL, to destination: URL) throws -> URL {
   let dir = destination.deletingLastPathComponent(), ext = destination.pathExtension
   var stem = destination.deletingPathExtension().lastPathComponent
   var n = 1
   if let m = stem.wholeMatch(of: /(.*) (\d+)/), let k = Int(m.2) { stem = String(m.1); n = k }
   var candidate = destination
   while true {
-    if renamex_np(temp.path, candidate.path, UInt32(RENAME_EXCL)) == 0 { return candidate }
-    guard errno == EEXIST else {
-      try? FileManager.default.removeItem(at: temp)
-      throw ConversionError.writeFailed(candidate)
-    }
+    if renamex_np(source.path, candidate.path, UInt32(RENAME_EXCL)) == 0 { return candidate }
+    guard errno == EEXIST else { throw ConversionError.writeFailed(candidate) }
     n += 1
-    candidate = dir.appending(path: "\(stem) \(n)").appendingPathExtension(ext)
+    candidate = dir.appending(path: "\(stem) \(n)")
+    if !ext.isEmpty { candidate.appendPathExtension(ext) }
   }
 }
 
