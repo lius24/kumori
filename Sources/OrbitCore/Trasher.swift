@@ -54,8 +54,10 @@ public struct Trasher: Sendable {
   public func putBack(_ items: [TrashedItem]) -> (restored: [URL], failed: [(TrashedItem, Error)]) {
     var restored: [URL] = [], failed: [(TrashedItem, Error)] = []
     for item in items {
+      // Refuse only on a positive mismatch: a file number that can't be read now is not proof it's another item.
+      let now = fileNumber(item.trashed)
       guard FileManager.default.fileExists(atPath: item.trashed.path),
-            item.fileNumber == nil || fileNumber(item.trashed) == item.fileNumber else {
+            item.fileNumber == nil || now == nil || now == item.fileNumber else {
         failed.append((item, ConversionError.notInTrash)); continue
       }
       do {

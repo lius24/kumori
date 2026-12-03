@@ -12,7 +12,10 @@ final class AppController {
   private let airdrop = AirDropSender()
   /// A finished 识别文字 / 复制为图片 result held back because the user copied something else meanwhile; written when
   /// they press 复制 on its notification. Only the latest is kept.
-  private var pendingCopy: (id: String, write: () -> Void)?
+  private var pendingCopy: (id: String, write: () throws -> Void)?
+  /// The clipboard's change count right after Orbit's latest write, so one job finishing doesn't look like the user
+  /// copying something to another job still running.
+  private var lastOwnWrite: Int?
 
   init(status: StatusMenu) {
     self.status = status
@@ -33,9 +36,14 @@ final class AppController {
     watcher.start()
     notifier.onPutBack = { [unowned self] items in putBack(items) }
     notifier.onCopy = { [unowned self] id in
-      guard let pending = pendingCopy, pending.id == id else { return }
-      pending.write()
+      guard let pending = pendingCopy, pending.id == id else { return }  // older ones are withdrawn, see clipboardJob
       pendingCopy = nil
+      do {
+        try pending.write()
+        lastOwnWrite = NSPasteboard.general.changeCount
+      } catch {
+        notifier.failures("复制失败", [FileFailure(url: URL(filePath: "/剪贴板"), reason: error.localizedDescription)])
+      }
     }
     notifier.start()
   }
@@ -62,7 +70,7 @@ final class AppController {
       clipboardJob(inputs, working: "正在准备图片…", failedTitle: "复制图片失败") {
         try await Task.detached { try ImageClipboard.payloads(inputs, converter: converter) }.value
       } write: { payloads in
-        _ = try? ImageClipboard.write(payloads, to: .general)
+        try ImageClipboard.write(payloads, to: .general)
       } done: { notifier, payloads, skipped, id in
         notifier.copiedImages(payloads.count, skipped: skipped, id: id)
       } held: { notifier, payloads, skipped, id in
@@ -137,7 +145,7 @@ final class AppController {
   private func clipboardJob<Result>(
     _ inputs: [DropInput], working: String, failedTitle: String,
     make: @escaping () async throws -> (Result, [FileFailure]),
-    write: @escaping (Result) -> Void,
+    write: @escaping (Result) throws -> Void,
     done: @escaping (Notifier, Result, [FileFailure], String) -> Void,
     held: @escaping (Notifier, Result, [FileFailure], String) -> Void
   ) {
@@ -146,16 +154,22 @@ final class AppController {
     runBusy {
       let slow = Task { @MainActor in
         try await Task.sleep(for: .seconds(1.5))
+        // The job may have finished while this wake-up was queued: never let "working" replace its result.
+        guard !Task.isCancelled else { return }
         self.notifier.working(working, id: id)
       }
       do {
         let (result, skipped) = try await make()
         slow.cancel()
-        if guardian.isUntouched(.general) {
-          write(result)
+        // Held results are reachable only through the notification's 复制 — without banners, write anyway.
+        if guardian.isUntouched(.general, lastOwnWrite: self.lastOwnWrite) || !self.notifier.canShowAlerts {
+          try write(result)
+          self.lastOwnWrite = NSPasteboard.general.changeCount
           done(self.notifier, result, skipped, id)
         } else {
-          self.pendingCopy = (id, { write(result) })
+          // Only the latest held result is kept (images can be large); withdraw the older one's 复制 notification.
+          if let older = self.pendingCopy?.id { self.notifier.withdraw(older) }
+          self.pendingCopy = (id, { try write(result) })
           held(self.notifier, result, skipped, id)
         }
       } catch {

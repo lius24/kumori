@@ -11,8 +11,10 @@ public struct ClipboardGuard: Sendable {
     changeCount = pasteboard.changeCount
   }
 
-  public func isUntouched(_ pasteboard: NSPasteboard) -> Bool {
-    pasteboard.changeCount == changeCount
+  /// True if nobody but Orbit wrote since the job started. `lastOwnWrite` is the change count right after Orbit's
+  /// most recent clipboard write (another job finishing first must not count as the user copying something).
+  public func isUntouched(_ pasteboard: NSPasteboard, lastOwnWrite: Int? = nil) -> Bool {
+    pasteboard.changeCount == changeCount || pasteboard.changeCount == lastOwnWrite
   }
 }
 

@@ -83,3 +83,13 @@ private func input(_ url: URL) -> DropInput { DropInput(url: url, format: Format
   #expect(failureSummary([FileFailure(url: a, reason: "坏了"), FileFailure(url: b, reason: "别的"),
                           FileFailure(url: c, reason: "又一个")]) == "a.txt 等 3 个：坏了")
 }
+
+/// Review #7: when nothing readable had text but some files couldn't be read, the read error is what's reported.
+@Test func readErrorBeatsNoText() async throws {
+  let dir = Fixtures.tempDir(), blank = dir.appending(path: "blank.png"), bad = dir.appending(path: "bad.png")
+  Fixtures.write(Fixtures.image(width: 40, height: 40), to: blank, type: .png)
+  try Data("not an image".utf8).write(to: bad)
+  await #expect(throws: ConversionError.unreadable(bad)) {
+    try await TextRecognizer().recognize([input(bad), input(blank)])
+  }
+}
