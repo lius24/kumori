@@ -40,9 +40,18 @@ public enum RingGeometry {
   /// Frame (relative to the ring centre) of the selected bubble's name label: a tab hanging off the bubble's outer
   /// shoulder, clear of the file image under the pointer. Right half → extends right, left half → left (top and
   /// bottom → right); upper half → top edges aligned, lower half → bottom edges aligned, so it points out of the ring.
-  public static func labelFrame(bubbleCenter c: CGVector, bubbleRadius r: CGFloat, angle: Double, size: CGSize) -> CGRect {
-    let x = cos(angle) > -1e-9 ? c.dx + r - labelTuck : c.dx - r + labelTuck - size.width
-    let y = sin(angle) > -1e-9 ? c.dy + r - size.height : c.dy - r
+  /// `within` is the usable screen area (relative to the ring centre): if the tab doesn't fit on its side it switches
+  /// to the bubble's other side, and it is always pushed back inside.
+  public static func labelFrame(bubbleCenter c: CGVector, bubbleRadius r: CGFloat, angle: Double, size: CGSize,
+                                within bounds: CGRect = .infinite) -> CGRect {
+    let right = c.dx + r - labelTuck, left = c.dx - r + labelTuck - size.width
+    var x = cos(angle) > -1e-9 ? right : left
+    if x + size.width > bounds.maxX { x = left } else if x < bounds.minX { x = right }
+    var y = sin(angle) > -1e-9 ? c.dy + r - size.height : c.dy - r
+    if !bounds.isInfinite {
+      x = min(max(x, bounds.minX), bounds.maxX - size.width)
+      y = min(max(y, bounds.minY), bounds.maxY - size.height)
+    }
     return CGRect(origin: CGPoint(x: x, y: y), size: size)
   }
 

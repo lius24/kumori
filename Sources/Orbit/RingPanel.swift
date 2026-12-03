@@ -38,6 +38,8 @@ final class RingPanel: NSPanel {
     let center = RingGeometry.ringCenter(cursor: cursor, visibleFrame: screen?.visibleFrame ?? .infinite)
     let side = RingGeometry.panelSide
     setFrame(NSRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side), display: false)
+    // Where the name label may go, relative to the ring centre: the screen minus menu bar and Dock, 6 pt inset.
+    ring.labelBounds = (screen?.visibleFrame ?? .infinite).insetBy(dx: 6, dy: 6).offsetBy(dx: -center.x, dy: -center.y)
     ring.configure(bubbles: bubbles)
     alphaValue = 1
     orderFrontRegardless()
@@ -99,6 +101,8 @@ final class RingView: NSView {
   var onFinished: () -> Void = {}
   /// The selected bubble's name and where to show it (view coordinates), or nil to hide it.
   var onLabel: (Bubble?, NSRect) -> Void = { _, _ in }
+  /// Usable screen area relative to the ring centre; the name label is kept inside it.
+  var labelBounds: CGRect = .infinite
   private var bubbles: [BubbleView] = []
   private var angles: [Double] = []
   private var diameter: CGFloat = 54
@@ -167,7 +171,7 @@ final class RingView: NSView {
     if let i = index {
       let o = RingGeometry.center(angle: angles[i], radius: radius, diameter: diameter, scale: scales[i])
       let r = RingGeometry.labelFrame(bubbleCenter: o, bubbleRadius: diameter * scales[i] / 2, angle: angles[i],
-                                      size: NameLabelPanel.size(for: bubbles[i].bubble))
+                                      size: NameLabelPanel.size(for: bubbles[i].bubble), within: labelBounds)
       onLabel(bubbles[i].bubble, r.offsetBy(dx: center.x, dy: center.y))
     } else {
       onLabel(nil, .zero)
