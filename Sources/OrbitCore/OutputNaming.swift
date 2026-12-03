@@ -72,9 +72,28 @@ public func moveExclusive(_ source: URL, to destination: URL) throws -> URL {
   var n = 1
   while true {
     if renamex_np(source.path, candidate.path, UInt32(RENAME_EXCL)) == 0 { return candidate }
-    guard errno == EEXIST else { throw ConversionError.writeFailed(candidate) }
+    guard errno == EEXIST else { throw errno == EXDEV ? ConversionError.crossVolume : ConversionError.writeFailed(candidate) }
     n += 1
     candidate = dir.appending(path: ext.isEmpty ? "\(stem) \(n)" : "\(stem) \(n).\(ext)")
+  }
+}
+
+/// Like `moveExclusive`, but also across volumes: when the rename can't cross (EXDEV), the item is first moved
+/// (copied, then removed) next to the destination under a temporary name, then renamed exclusively there.
+/// `rename` is `moveExclusive` (tests inject a cross-volume failure).
+public func relocateExclusive(_ source: URL, to destination: URL,
+                              rename: (URL, URL) throws -> URL = moveExclusive) throws -> URL {
+  do {
+    return try rename(source, destination)
+  } catch ConversionError.crossVolume {
+    let temp = temporarySibling(of: destination)
+    try FileManager.default.moveItem(at: source, to: temp)
+    do {
+      return try rename(temp, destination)
+    } catch {
+      try? FileManager.default.moveItem(at: temp, to: source)  // best effort: leave it where it was
+      throw error
+    }
   }
 }
 

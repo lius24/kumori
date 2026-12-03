@@ -12,17 +12,29 @@ public struct TextRecognizer: Sendable {
     self.converter = converter
   }
 
-  /// All text, files in the given order separated by a blank line. Throws `noText` when nothing was found.
+  /// All text, files in the given order separated by a blank line. Unreadable files are skipped (see `recognize`).
   public func text(in inputs: [DropInput]) async throws -> String {
-    var parts: [String] = []
+    try await recognize(inputs).text
+  }
+
+  /// Like `text(in:)`, but a file that can't be read is skipped and reported instead of failing the batch.
+  /// When no text was found at all, throws the first read error if some file couldn't be read (that's the more
+  /// useful thing to tell the user), otherwise `noText`.
+  public func recognize(_ inputs: [DropInput]) async throws -> (text: String, failed: [FileFailure]) {
+    var parts: [String] = [], failed: [FileFailure] = [], firstError: Error?
     for input in inputs {
       try Task.checkCancellation()
-      let text = input.format == .pdf ? try pdfText(input.url) : try recognize(converter.uprightImage(from: input.url).0)
-      let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-      if !trimmed.isEmpty { parts.append(trimmed) }
+      do {
+        let text = input.format == .pdf ? try pdfText(input.url) : try recognize(converter.uprightImage(from: input.url).0)
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { parts.append(trimmed) }
+      } catch {
+        firstError = firstError ?? error
+        failed.append(FileFailure(url: input.url, reason: error.localizedDescription))
+      }
     }
-    guard !parts.isEmpty else { throw ConversionError.noText }
-    return parts.joined(separator: "\n\n")
+    guard !parts.isEmpty else { throw firstError ?? ConversionError.noText }
+    return (parts.joined(separator: "\n\n"), failed)
   }
 
   private func pdfText(_ url: URL) throws -> String {
@@ -63,6 +75,24 @@ public struct TextRecognizer: Sendable {
     try VNImageRequestHandler(cgImage: image).perform([request])
     return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
   }
+}
+
+/// A file an action had to skip, and why (already worded for the user).
+public struct FileFailure: Sendable, Equatable {
+  public let url: URL
+  public let reason: String
+
+  public init(url: URL, reason: String) {
+    self.url = url
+    self.reason = reason
+  }
+}
+
+/// One notification line for any number of failures: "a.txt：reason" or "a.txt 等 3 个：reason of the first".
+public func failureSummary(_ failures: [FileFailure]) -> String {
+  guard let first = failures.first else { return "" }
+  let who = failures.count == 1 ? first.url.lastPathComponent : "\(first.url.lastPathComponent) 等 \(failures.count) 个"
+  return "\(who)：\(first.reason)"
 }
 
 /// For the notification: how many characters (whitespace not counted) and the first 30 of them on one line.

@@ -27,3 +27,55 @@ import Testing
     #expect(item.data(forType: .tiff) != nil)
   }
 }
+
+/// M5: only PNG is encoded up front; TIFF is made when an app asks for it — and comes out right.
+@Test func tiffIsMadeOnDemand() throws {
+  let png = Fixtures.tempDir().appending(path: "a.png")
+  Fixtures.write(Fixtures.image(width: 40, height: 20), to: png, type: .png)
+  let result = try ImageClipboard.payloads([DropInput(url: png, format: .png)], converter: ImageConverter())
+  let payload: ImageClipboard.Payload = try #require(result.payloads.first)
+  _ = ImageClipboard.Payload(png: payload.png)  // PNG is all a payload holds
+  let board = NSPasteboard(name: .init("orbit-test-\(UUID().uuidString)"))
+  defer { board.releaseGlobally() }
+  try ImageClipboard.write(result.payloads, to: board)
+  let tiff = try #require(board.pasteboardItems?.first?.data(forType: .tiff))
+  let source = try #require(CGImageSourceCreateWithData(tiff as CFData, nil))
+  let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+  #expect(image.width == 40 && image.height == 20)
+}
+
+/// M3: a bad file is skipped; the good ones are still copied.
+@Test func copySkipsBadFiles() throws {
+  let dir = Fixtures.tempDir(), good = dir.appending(path: "good.png"), bad = dir.appending(path: "bad.png")
+  Fixtures.write(Fixtures.image(width: 10, height: 10), to: good, type: .png)
+  try Data("nope".utf8).write(to: bad)
+  let result = try ImageClipboard.payloads([DropInput(url: bad, format: .png), DropInput(url: good, format: .png)],
+                                           converter: ImageConverter())
+  #expect(result.payloads.count == 1)
+  #expect(result.failed.map(\.url) == [bad])
+}
+
+/// M4: a slow job must not overwrite something the user copied while it ran.
+@Test func clipboardGuardNoticesNewCopies() {
+  let board = NSPasteboard(name: .init("orbit-test-\(UUID().uuidString)"))
+  defer { board.releaseGlobally() }
+  let guardian = ClipboardGuard(board)
+  #expect(guardian.isUntouched(board))
+  board.clearContents()
+  board.setString("copied meanwhile", forType: .string)
+  #expect(!guardian.isUntouched(board))
+}
+
+/// Review #2: Orbit's own write from another job is not "the user copied something".
+@Test func clipboardGuardIgnoresOrbitsOwnWrites() {
+  let board = NSPasteboard(name: .init("orbit-test-\(UUID().uuidString)"))
+  defer { board.releaseGlobally() }
+  let guardian = ClipboardGuard(board)
+  board.clearContents()
+  board.setString("another Orbit job's result", forType: .string)
+  let own = board.changeCount
+  #expect(guardian.isUntouched(board, lastOwnWrite: own))
+  board.clearContents()
+  board.setString("the user's copy", forType: .string)
+  #expect(!guardian.isUntouched(board, lastOwnWrite: own))
+}
