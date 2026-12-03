@@ -1,15 +1,15 @@
 import AppKit
 import OrbitCore
 
-/// One glass bubble. Conversions show the format name; actions show an icon. When magnified (≥ 1.3×) a second
-/// line appears: the format's purpose, or the action's name. Selected = Dark Lava fill (red for 废纸篓), white text.
+/// One glass bubble. Conversions show the format name; actions show an icon. The full name ("PNG · 无损", "识别文字")
+/// is the tab next to the selected bubble (`NameLabelPanel`), clear of the file image that covers the bubble.
+/// Selected = Dark Lava fill (red for 废纸篓), white text.
 @MainActor
 final class BubbleView: NSView {
   let bubble: Bubble
   private let glass = NSVisualEffectView()
   private let fill = NSView()
   private let title = NSTextField(labelWithString: "")
-  private let caption = NSTextField(labelWithString: "")
   private let icon = NSImageView()
   private var scale: CGFloat = 1
   private var diameter: CGFloat = 54
@@ -31,26 +31,16 @@ final class BubbleView: NSView {
     fill.alphaValue = 0
     fill.layer?.backgroundColor = (bubble == .trash ? NSColor.systemRed : Palette.accent).cgColor
 
-    for label in [title, caption] {
-      label.alignment = .center
-      label.textColor = .labelColor
-      label.lineBreakMode = .byClipping
-    }
-    caption.alphaValue = 0
+    title.alignment = .center
+    title.textColor = .labelColor
+    title.lineBreakMode = .byClipping
     icon.imageScaling = .scaleProportionallyUpOrDown
     // NSImageView registers itself as a drop target for files and images by default. Over an icon it would take the
     // drag from the ring (draggingExited/Entered on every move — the flicker and reset seen with AirDrop/废纸篓).
     icon.unregisterDraggedTypes()
 
-    switch bubble {
-    case .convert:
-      title.stringValue = bubble.title
-      caption.stringValue = bubble.subtitle ?? ""
-    default:
-      icon.image = Self.icon(for: bubble)
-      caption.stringValue = bubble.title
-    }
-    for v in [glass, fill, icon, title, caption] as [NSView] { addSubview(v) }
+    if case .convert = bubble { title.stringValue = bubble.title } else { icon.image = Self.icon(for: bubble) }
+    for v in [glass, fill, icon, title] as [NSView] { addSubview(v) }
   }
 
   required init?(coder: NSCoder) { fatalError("not used") }
@@ -77,13 +67,9 @@ final class BubbleView: NSView {
     let side = diameter * scale
     let resized = abs(side - frame.width) > 0.25
     frame = NSRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
-    let captionAlpha = min(max((scale - 1.25) / 0.1, 0), 1)
-    caption.alphaValue = captionAlpha
     if selected != isSelected {
       isSelected = selected
-      let text: NSColor = selected ? .white : .labelColor
-      title.textColor = text
-      caption.textColor = text
+      title.textColor = selected ? .white : .labelColor
       if icon.image?.isTemplate == true { icon.contentTintColor = selected ? .white : nil }
       NSAnimationContext.runAnimationGroup { ctx in
         ctx.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.1
@@ -102,18 +88,10 @@ final class BubbleView: NSView {
     fill.layer?.cornerRadius = b.width / 2
     let k = b.width / 54  // type and icons scale with the bubble
     title.font = .systemFont(ofSize: 13 * k, weight: .semibold)
-    caption.font = .systemFont(ofSize: 9 * k, weight: bubble.subtitle == nil ? .medium : .regular)
-    let titleH = 17 * k, capH = 12 * k * caption.alphaValue
-    if case .convert = bubble {
-      let top = (b.height + titleH + capH) / 2
-      title.frame = NSRect(x: 2, y: top - titleH, width: b.width - 4, height: titleH)
-      caption.frame = NSRect(x: 2, y: top - titleH - 12 * k, width: b.width - 4, height: 12 * k)
-    } else {
-      let iconSide = b.width * 0.46
-      let top = (b.height + iconSide + capH) / 2
-      icon.frame = NSRect(x: (b.width - iconSide) / 2, y: top - iconSide, width: iconSide, height: iconSide)
-      caption.frame = NSRect(x: 2, y: top - iconSide - 12 * k, width: b.width - 4, height: 12 * k)
-    }
+    let titleH = 17 * k
+    title.frame = NSRect(x: 2, y: (b.height - titleH) / 2, width: b.width - 4, height: titleH)
+    let iconSide = b.width * 0.46
+    icon.frame = NSRect(x: (b.width - iconSide) / 2, y: (b.height - iconSide) / 2, width: iconSide, height: iconSide)
   }
 
   // MARK: - Appear / disappear
