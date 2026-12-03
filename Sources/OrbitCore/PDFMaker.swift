@@ -20,33 +20,54 @@ public enum PDFMaker {
     return try renderPage(size: pageSize) { ctx in ctx.draw(embedded, in: drawn) }
   }
 
-  /// Scales a document/PDF page onto `paper`, centred. `.original` returns the page unchanged.
+  /// Scales a document/PDF page onto `paper`, centred. Uses the cropBox (what viewers show), so content cropped
+  /// away in Preview stays hidden. `.original` returns the page unchanged.
   public static func fittedPage(_ page: PDFPage, paper: PaperSize) -> PDFPage {
     guard paper != .original else { return page }
-    var src = page.bounds(for: .mediaBox).size
+    var src = page.bounds(for: .cropBox).size
     if page.rotation % 180 != 0 { src = CGSize(width: src.height, height: src.width) }
     let pageSize = paper.pageSize(forContentAspect: src.width / src.height)
     let scale = min(pageSize.width / src.width, pageSize.height / src.height)
     let fitted = try? renderPage(size: pageSize) { ctx in
       ctx.translateBy(x: (pageSize.width - src.width * scale) / 2, y: (pageSize.height - src.height * scale) / 2)
       ctx.scaleBy(x: scale, y: scale)
-      page.transform(ctx, for: .mediaBox)
-      page.draw(with: .mediaBox, to: ctx)
+      page.transform(ctx, for: .cropBox)
+      page.draw(with: .cropBox, to: ctx)
     }
     return fitted ?? page
   }
 
-  /// Single-page Letter PDF of one image file.
-  public static func writeImagePDF(source: URL, destination: URL, converter: ImageConverter) throws {
+  /// Single-page Letter PDF of one image file. Never replaces an existing file; returns the file actually written.
+  @discardableResult
+  public static func writeImagePDF(source: URL, destination: URL, converter: ImageConverter) throws -> URL {
     let (image, _) = try converter.uprightImage(from: source)
     let doc = PDFDocument()
     doc.insert(try imagePage(image, paper: .letter), at: 0)
-    guard doc.write(to: destination) else { throw ConversionError.writeFailed(destination) }
+    let temp = temporarySibling(of: destination)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    guard doc.write(to: temp) else { throw ConversionError.writeFailed(destination) }
+    return try commitExclusive(temp, to: destination)
+  }
+
+  /// One page at the image's own shape, as PDF bytes. Safe to call off the main thread (no PDFKit objects).
+  public static func imagePageData(source: URL, converter: ImageConverter) throws -> Data {
+    let (image, _) = try converter.uprightImage(from: source)
+    let w = CGFloat(image.width), h = CGFloat(image.height)
+    let pageSize = PaperSize.original.pageSize(forContentAspect: w / h)
+    let embedded = try compressed(downsampled(image, maxPixelWidth: Int((pageSize.width * maxDPI / 72).rounded(.up))))
+    return try renderData(size: pageSize) { ctx in ctx.draw(embedded, in: CGRect(origin: .zero, size: pageSize)) }
   }
 
   // MARK: - Helpers
 
   static func renderPage(size: CGSize, draw: (CGContext) -> Void) throws -> PDFPage {
+    guard let page = PDFDocument(data: try renderData(size: size, draw: draw))?.page(at: 0) else {
+      throw ConversionError.writeFailed(URL(filePath: "/dev/null"))
+    }
+    return page
+  }
+
+  static func renderData(size: CGSize, draw: (CGContext) -> Void) throws -> Data {
     let data = NSMutableData()
     var box = CGRect(origin: .zero, size: size)
     guard let consumer = CGDataConsumer(data: data as CFMutableData),
@@ -56,10 +77,7 @@ public enum PDFMaker {
     draw(ctx)
     ctx.endPDFPage()
     ctx.closePDF()
-    guard let page = PDFDocument(data: data as Data)?.page(at: 0) else {
-      throw ConversionError.writeFailed(URL(filePath: "/dev/null"))
-    }
-    return page
+    return data as Data
   }
 
   static func downsampled(_ image: CGImage, maxPixelWidth: Int) -> CGImage {

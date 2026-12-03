@@ -43,29 +43,66 @@ public struct WordExporter: DocumentPDFExporting {
 
   // MARK: - Word
 
-  static func exportWithWord(_ source: URL, to destination: URL) async throws {
-    let fm = FileManager.default
-    let stage = stagingRoot.appending(path: "orbit-\(UUID().uuidString)")
-    try fm.createDirectory(at: stage, withIntermediateDirectories: true)
-    defer { try? fm.removeItem(at: stage) }
-    // Fixed ASCII names: the user's file name never enters the script text.
-    let input = stage.appending(path: "input.\(source.pathExtension.lowercased())")
-    let output = stage.appending(path: "output.pdf")
-    try fm.copyItem(at: source, to: input)
+  /// Word exports never overlap: each script addresses Word's document list, so two at once could cross wires.
+  static let queue = SerialQueue()
+  private static let session = WordSession()
 
-    let wasRunning = !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
-    let script = """
+  static func exportWithWord(_ source: URL, to destination: URL) async throws {
+    try await queue.run {
+      let fm = FileManager.default
+      let stage = stagingRoot.appending(path: "orbit-\(UUID().uuidString)")
+      try fm.createDirectory(at: stage, withIntermediateDirectories: true)
+      defer { try? fm.removeItem(at: stage) }
+      // Unique ASCII name: identifies our document in Word, and the user's file name never enters the script.
+      let stagedName = "input-\(UUID().uuidString).\(source.pathExtension.lowercased())"
+      let input = stage.appending(path: stagedName)
+      let output = stage.appending(path: "output.pdf")
+      try fm.copyItem(at: source, to: input)
+
+      let running = !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
+      let launchedByOrbit = await session.noteJobStart(wordRunning: running)
+      let othersWaiting = await queue.pending > 1
+      let quitWhenIdle = launchedByOrbit && !othersWaiting
+      if quitWhenIdle { await session.forgetLaunch() }
+      do {
+        try await runOsascript(script(stagedName: stagedName, stagedPath: input.path, outputPath: output.path,
+                                      quitWhenIdle: quitWhenIdle), timeout: 120)
+      } catch {
+        // Best effort: close only our own document if it is still open (e.g. after a timeout).
+        try? await runOsascript("""
+          tell application id "\(bundleID)" to close (every document whose name is "\(appleScriptEscaped(stagedName))") saving no
+          """, timeout: 10)
+        throw error
+      }
+      guard fm.fileExists(atPath: output.path) else { throw ConversionError.wordFailed("Word 没有生成 PDF") }
+      let temp = temporarySibling(of: destination)
+      defer { try? fm.removeItem(at: temp) }
+      try fm.moveItem(at: output, to: temp)            // may cross volumes; the exclusive rename below never does
+      _ = try commitExclusive(temp, to: destination)
+    }
+  }
+
+  /// The AppleScript for one export. It finds the document it opened by its unique staged name and closes only that
+  /// one. `quitWhenIdle` quits Word only if no documents are left open — so the user's own documents are never lost.
+  static func script(stagedName: String, stagedPath: String, outputPath: String, quitWhenIdle: Bool) -> String {
+    let name = appleScriptEscaped(stagedName)
+    return """
       tell application id "\(bundleID)"
-        open POSIX file "\(appleScriptEscaped(input.path))"
-        set theDoc to active document
-        save as theDoc file name "\(appleScriptEscaped(output.path))" file format format PDF
+        open POSIX file "\(appleScriptEscaped(stagedPath))"
+        set theDoc to missing value
+        repeat 100 times
+          try
+            set theDoc to first document whose name is "\(name)"
+            exit repeat
+          end try
+          delay 0.1
+        end repeat
+        if theDoc is missing value then error "Orbit: document did not open"
+        save as theDoc file name "\(appleScriptEscaped(outputPath))" file format format PDF
         close theDoc saving no
-        \(wasRunning ? "" : "quit saving no")
+        \(quitWhenIdle ? "if (count of documents) is 0 then quit" : "")
       end tell
       """
-    try await runOsascript(script, timeout: 120)
-    guard fm.fileExists(atPath: output.path) else { throw ConversionError.wordFailed("Word 没有生成 PDF") }
-    try fm.moveItem(at: output, to: destination)
   }
 
   static func appleScriptEscaped(_ s: String) -> String {
@@ -112,7 +149,10 @@ public struct WordExporter: DocumentPDFExporting {
       throw ConversionError.unreadable(source)
     }
     guard text.length > 0 else { throw ConversionError.unreadable(source) }
-    try renderPaginated(text, to: destination)
+    let temp = temporarySibling(of: destination)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    try renderPaginated(text, to: temp)
+    _ = try commitExclusive(temp, to: destination)
   }
 
   static func renderPaginated(_ text: NSAttributedString, to destination: URL) throws {
@@ -132,5 +172,21 @@ public struct WordExporter: DocumentPDFExporting {
       location += visible.length
     } while location < text.length
     ctx.closePDF()
+  }
+}
+
+/// Remembers whether Orbit started Word, so it only quits a Word it launched itself.
+actor WordSession {
+  private var launchedByOrbit = false
+
+  /// Returns whether Word was launched by Orbit for the current run of jobs.
+  func noteJobStart(wordRunning: Bool) -> Bool {
+    if !wordRunning { launchedByOrbit = true }
+    return launchedByOrbit
+  }
+
+  /// Called when the last queued job is about to ask Word to quit; a later job starts the bookkeeping afresh.
+  func forgetLaunch() {
+    launchedByOrbit = false
   }
 }

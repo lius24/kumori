@@ -15,3 +15,21 @@ import Testing
   let out = plannedOutputs(for: [URL(filePath: "/x/a.HEIC"), URL(filePath: "/x/a.png")], fileExtension: "jpg") { _ in false }
   #expect(out.map(\.path) == ["/x/a.jpg", "/x/a 2.jpg"])
 }
+
+@Test func reservationIgnoresCase() {
+  // APFS is case-insensitive by default: Scan.jpg and scan.jpg are the same file.
+  let out = plannedOutputs(for: [URL(filePath: "/x/Scan.HEIC"), URL(filePath: "/x/scan.png")], fileExtension: "jpg") { _ in false }
+  #expect(out.map(\.path) == ["/x/Scan.jpg", "/x/scan 2.jpg"])
+}
+
+@Test func commitNeverReplacesExistingFile() throws {
+  let dir = Fixtures.tempDir()
+  let existing = dir.appending(path: "a.jpg"), temp = dir.appending(path: ".tmp-new")
+  try Data("old".utf8).write(to: existing)
+  try Data("new".utf8).write(to: temp)
+  let final = try commitExclusive(temp, to: existing)
+  #expect(final.lastPathComponent == "a 2.jpg")
+  #expect(try String(contentsOf: existing, encoding: .utf8) == "old")
+  #expect(try String(contentsOf: final, encoding: .utf8) == "new")
+  #expect(!FileManager.default.fileExists(atPath: temp.path))
+}

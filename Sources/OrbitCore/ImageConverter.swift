@@ -32,8 +32,11 @@ public struct ImageConverter: Sendable {
       kCGImageSourceThumbnailMaxPixelSize: max(w, h),
       kCGImageSourceShouldCacheImmediately: true,
     ]
-    guard let image = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary)
+    guard var image = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary)
     else { throw ConversionError.unreadable(source) }
+    // ImageIO hands back HEIC photos with an alpha channel even when every pixel is opaque (and the metadata
+    // doesn't say). Left alone, PDFs embed them losslessly (10+ MB per page) and PNGs carry a useless alpha channel.
+    if Self.hasAlpha(image) { image = Self.droppingAlphaIfOpaque(image) }
     props[kCGImagePropertyOrientation] = 1
     if var tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
       tiff[kCGImagePropertyTIFFOrientation] = 1
@@ -43,16 +46,21 @@ public struct ImageConverter: Sendable {
     return (image, props)
   }
 
-  /// Converts one image. `target` must be jpg, png, heic or webp. The caller picks a free `destination`.
-  public func convert(_ source: URL, to target: Target, destination: URL) throws {
+  /// Converts one image. `target` must be jpg, png, heic or webp. Never replaces an existing file: if `destination`
+  /// is taken at write time, the next free "name N" is used. Returns the file actually written.
+  @discardableResult
+  public func convert(_ source: URL, to target: Target, destination: URL) throws -> URL {
     let (image, props) = try uprightImage(from: source)
+    let temp = temporarySibling(of: destination)
+    defer { try? FileManager.default.removeItem(at: temp) }
     switch target {
-    case .jpg: try Self.write(Self.flattenedOnWhite(image), props: props, type: .jpeg, quality: 0.9, to: destination)
-    case .png: try Self.write(image, props: props, type: .png, quality: nil, to: destination)
-    case .heic: try Self.write(image, props: props, type: .heic, quality: 0.9, to: destination)
-    case .webp: try writeWebP(image, props: props, to: destination)
+    case .jpg: try Self.write(Self.flattenedOnWhite(image), props: props, type: .jpeg, quality: 0.9, to: temp)
+    case .png: try Self.write(image, props: props, type: .png, quality: nil, to: temp)
+    case .heic: try Self.write(image, props: props, type: .heic, quality: 0.9, to: temp)
+    case .webp: try writeWebP(image, props: props, to: temp)
     case .pdf: preconditionFailure("PDF output goes through PDFMaker")
     }
+    return try commitExclusive(temp, to: destination)
   }
 
   private func writeWebP(_ image: CGImage, props: [CFString: Any], to destination: URL) throws {
@@ -77,6 +85,27 @@ public struct ImageConverter: Sendable {
     case .none, .noneSkipFirst, .noneSkipLast: false
     default: true
     }
+  }
+
+  /// Returns an alpha-less copy when every pixel is fully opaque; otherwise the original image.
+  static func droppingAlphaIfOpaque(_ image: CGImage) -> CGImage {
+    let w = image.width, h = image.height, rowBytes = w * 4
+    let space = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
+    var pixels = [UInt8](repeating: 0, count: rowBytes * h)
+    let drawn: Bool = pixels.withUnsafeMutableBytes { buf in
+      guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: rowBytes,
+                                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+      else { return false }
+      ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+      return true
+    }
+    guard drawn, !stride(from: 3, to: pixels.count, by: 4).contains(where: { pixels[$0] != 255 }),
+          let provider = CGDataProvider(data: Data(pixels) as CFData),
+          let opaque = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: rowBytes,
+                               space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                               provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    else { return image }
+    return opaque
   }
 
   /// JPG has no alpha: composite onto white so transparent areas don't turn black.

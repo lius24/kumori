@@ -65,3 +65,12 @@ private let converter = ImageConverter()
     try converter.convert(src, to: .png, destination: dir.appending(path: "x.png"))
   }
 }
+
+@Test func convertNeverOverwritesFileThatAppearedLater() throws {
+  let dir = Fixtures.tempDir(), src = dir.appending(path: "a.png"), planned = dir.appending(path: "a.jpg")
+  Fixtures.write(Fixtures.image(width: 8, height: 8), to: src, type: .png)
+  try Data("someone else's file".utf8).write(to: planned)       // appeared after planning
+  let written = try converter.convert(src, to: .jpg, destination: planned)
+  #expect(written.lastPathComponent == "a 2.jpg")
+  #expect(try String(contentsOf: planned, encoding: .utf8) == "someone else's file")
+}

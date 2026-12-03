@@ -43,7 +43,7 @@ struct PageThumbnail: View {
       }
     }
     .task(id: ObjectIdentifier(page)) {
-      image = page.thumbnail(of: NSSize(width: 240, height: 240), for: .mediaBox)
+      image = page.thumbnail(of: NSSize(width: 240, height: 240), for: .cropBox)
     }
   }
 }

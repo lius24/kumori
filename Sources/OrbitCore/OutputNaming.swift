@@ -14,12 +14,37 @@ public func uniqueOutputURL(for source: URL, fileExtension: String, isTaken: (UR
 }
 
 /// Unique outputs for a batch, so two sources with the same stem never get the same output.
+/// Names are compared case-insensitively, like the default APFS volume does.
 public func plannedOutputs(for sources: [URL], fileExtension: String, isTaken: (URL) -> Bool) -> [URL] {
   var reserved = Set<String>()
   return sources.map { src in
-    let url = uniqueOutputURL(for: src, fileExtension: fileExtension) { isTaken($0) || reserved.contains($0.path) }
-    reserved.insert(url.path)
+    let url = uniqueOutputURL(for: src, fileExtension: fileExtension) { isTaken($0) || reserved.contains($0.path.lowercased()) }
+    reserved.insert(url.path.lowercased())
     return url
+  }
+}
+
+/// A hidden temporary file next to `destination` (same volume, so the final rename is atomic).
+public func temporarySibling(of destination: URL) -> URL {
+  destination.deletingLastPathComponent().appending(path: ".orbit-\(UUID().uuidString).\(destination.pathExtension)")
+}
+
+/// Moves `temp` to `destination` without ever replacing an existing file — the check happens atomically at
+/// rename time (RENAME_EXCL). If the name is taken by then, uses "name 2.ext", "name 3.ext", … Returns the final URL.
+public func commitExclusive(_ temp: URL, to destination: URL) throws -> URL {
+  let dir = destination.deletingLastPathComponent(), ext = destination.pathExtension
+  var stem = destination.deletingPathExtension().lastPathComponent
+  var n = 1
+  if let m = stem.wholeMatch(of: /(.*) (\d+)/), let k = Int(m.2) { stem = String(m.1); n = k }
+  var candidate = destination
+  while true {
+    if renamex_np(temp.path, candidate.path, UInt32(RENAME_EXCL)) == 0 { return candidate }
+    guard errno == EEXIST else {
+      try? FileManager.default.removeItem(at: temp)
+      throw ConversionError.writeFailed(candidate)
+    }
+    n += 1
+    candidate = dir.appending(path: "\(stem) \(n)").appendingPathExtension(ext)
   }
 }
 
