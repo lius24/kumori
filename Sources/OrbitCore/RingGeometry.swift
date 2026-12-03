@@ -4,7 +4,7 @@ import Foundation
 /// Layout and direction-based hit testing for the bubble ring. AppKit coordinates (y up).
 public enum RingGeometry {
   public static let bubbleDiameter: CGFloat = 66
-  public static let radius: CGFloat = 95
+  public static let radius: CGFloat = 72
   public static let deadZone: CGFloat = 22
   public static let highlightScale: CGFloat = 1.18
 

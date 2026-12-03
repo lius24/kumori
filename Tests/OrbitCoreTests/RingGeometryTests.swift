@@ -3,9 +3,9 @@ import Testing
 @testable import OrbitCore
 
 @Test func offsets() {
-  #expect(abs(RingGeometry.bubbleOffset(index: 0, count: 4).dy - 95) < 0.01)
+  #expect(abs(RingGeometry.bubbleOffset(index: 0, count: 4).dy - 72) < 0.01)
   #expect(abs(RingGeometry.bubbleOffset(index: 0, count: 4).dx) < 0.01)
-  #expect(abs(RingGeometry.bubbleOffset(index: 1, count: 4).dx - 95) < 0.01)
+  #expect(abs(RingGeometry.bubbleOffset(index: 1, count: 4).dx - 72) < 0.01)
 }
 
 @Test func selection() {
