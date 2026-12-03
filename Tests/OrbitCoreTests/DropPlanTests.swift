@@ -16,3 +16,18 @@ private let p2 = DropInput(url: URL(filePath: "/x/p2.pdf"), format: .pdf)
   #expect(dropPlan(target: .pdf, inputs: [p, p2]) == .merge([p, p2]))
   #expect(dropPlan(target: .pdf, inputs: [p]) == .nothing)
 }
+
+@Test func bubblePlans() {
+  let urls = [URL(filePath: "/x/a.HEIC"), URL(filePath: "/x/d.zip"), URL(filePath: "/x/p.pdf")]
+  let a = DropInput(url: urls[0], format: .heic), p = DropInput(url: urls[2], format: .pdf)
+  #expect(dropPlan(bubble: .convert(.jpg), urls: urls) == .convertEach(.jpg, [a]))
+  #expect(dropPlan(bubble: .recognizeText, urls: urls) == .recognizeText([a, p]))
+  #expect(dropPlan(bubble: .copyImage, urls: urls) == .copyImages([a]))
+  #expect(dropPlan(bubble: .airdrop, urls: urls) == .airdrop(urls))
+  #expect(dropPlan(bubble: .trash, urls: urls) == .trash(urls))
+  #expect(dropPlan(bubble: .copyImage, urls: [urls[1]]) == .nothing)
+  #expect(dropPlan(bubble: .recognizeText, urls: [urls[1]]) == .nothing)
+  #expect(dropPlan(bubble: .trash, urls: []) == .nothing)
+  #expect(dropPlan(bubble: .airdrop, urls: []) == .nothing)
+  #expect(dropPlan(bubble: .trash, urls: [URL(filePath: "/u/Photos Library.photoslibrary/x.jpeg")]) == .nothing)
+}
