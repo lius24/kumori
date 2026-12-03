@@ -124,3 +124,21 @@ import Testing
   #expect(frame(-90, CGVector(dx: 0, dy: -70)) == CGRect(x: r - tuck, y: -70 - r, width: 80, height: 22))
   #expect(frame(-135, CGVector(dx: -50, dy: -50)) == CGRect(x: -50 - r + tuck - 80, y: -50 - r, width: 80, height: 22))
 }
+
+/// Near a screen edge the label switches to the bubble's other side, and is kept on screen whatever happens.
+@Test func nameLabelStaysOnScreen() {
+  let size = CGSize(width: 80, height: 22), r: CGFloat = 30, tuck = RingGeometry.labelTuck
+  let c = CGVector(dx: 70, dy: 0)
+  // Room on the right: unchanged.
+  let roomy = RingGeometry.labelFrame(bubbleCenter: c, bubbleRadius: r, angle: 0, size: size,
+                                      within: CGRect(x: -500, y: -500, width: 1000, height: 1000))
+  #expect(roomy.minX == 70 + r - tuck)
+  // Screen ends 150 pt right of the ring centre: the tab flips to the bubble's left side.
+  let flipped = RingGeometry.labelFrame(bubbleCenter: c, bubbleRadius: r, angle: 0, size: size,
+                                        within: CGRect(x: -500, y: -500, width: 650, height: 1000))
+  #expect(flipped.maxX == 70 - r + tuck)
+  // Screen top 20 pt above the ring centre: pushed down to fit.
+  let low = RingGeometry.labelFrame(bubbleCenter: c, bubbleRadius: r, angle: 0, size: size,
+                                    within: CGRect(x: -500, y: -500, width: 1000, height: 520))
+  #expect(low.maxY == 20)
+}
