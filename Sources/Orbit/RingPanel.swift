@@ -136,7 +136,8 @@ final class RingView: NSView {
 
   private func resetTracker() {
     let guarded = Set(bubbles.indices.filter { bubbles[$0].bubble == .trash })
-    tracker = SelectionTracker(angles: angles, guarded: guarded, guardReach: radius - diameter / 2)
+    tracker = SelectionTracker(angles: angles, guarded: guarded, guardReach: radius - diameter / 2,
+                               outerReach: RingGeometry.outerReach(count: bubbles.count))
   }
 
   /// Lays the bubbles out for a pointer offset from the centre (nil = resting) and updates the selection.
@@ -148,7 +149,10 @@ final class RingView: NSView {
     let index: Int?
     if let v { index = tracker.update(pointerOffset: v) } else { resetTracker(); index = nil }
     let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    let scales = v.map { reduceMotion ? angles.map { _ in 1 } : RingGeometry.scales(pointerOffset: $0, angles: angles, radius: radius) }
+    // Outside the ring nothing is magnified either, so it reads as "release here cancels".
+    let outside = v.map { hypot($0.dx, $0.dy) > RingGeometry.outerReach(count: bubbles.count) } ?? true
+    let scales = v.map { reduceMotion || (outside && index == nil) ? angles.map { _ in 1 }
+                          : RingGeometry.scales(pointerOffset: $0, angles: angles, radius: radius) }
       ?? angles.map { _ in 1 }
     for i in bubbles.indices {
       let o = RingGeometry.center(angle: angles[i], radius: radius, diameter: diameter, scale: scales[i])

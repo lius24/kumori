@@ -27,13 +27,16 @@ public enum RingGeometry {
     return max(58, ((d + restingGap) / (2 * CGFloat(sin(.pi / Double(count))))).rounded(.up))
   }
 
+  /// Distance from the centre to the outer edge of a fully magnified, pushed-out bubble. Beyond it is "outside
+  /// the ring": nothing is selected, and releasing cancels.
+  public static func outerReach(count: Int) -> CGFloat {
+    let d = restingDiameter(count: count)
+    return radius(count: count) + (peakScale - 1) * d / 2 + peakScale * d / 2
+  }
+
   /// Side of the square panel: room for the fully magnified, pushed-out bubble at any count.
   public static var panelSide: CGFloat {
-    let reach = (1...maxBubbles).map { n -> CGFloat in
-      let d = restingDiameter(count: n)
-      return radius(count: n) + (peakScale - 1) * d / 2 + peakScale * d / 2
-    }.max()!
-    return (2 * reach + 16).rounded(.up)
+    (2 * (1...maxBubbles).map(outerReach).max()! + 16).rounded(.up)
   }
 
   /// Dock-style magnification for each bubble. The one the pointer points at grows to `peakScale`, an immediate
@@ -94,12 +97,14 @@ public struct SelectionTracker {
   let angles: [Double]
   let guarded: Set<Int>
   let guardReach: CGFloat
+  let outerReach: CGFloat
   public private(set) var selected: Int?
 
-  public init(angles: [Double], guarded: Set<Int> = [], guardReach: CGFloat = 0) {
+  public init(angles: [Double], guarded: Set<Int> = [], guardReach: CGFloat = 0, outerReach: CGFloat = .infinity) {
     self.angles = angles
     self.guarded = guarded
     self.guardReach = guardReach
+    self.outerReach = outerReach
   }
 
   @discardableResult
@@ -112,7 +117,7 @@ public struct SelectionTracker {
 
     if let current = selected {
       let keep: Bool
-      if length < RingGeometry.deadZone - dm {
+      if length < RingGeometry.deadZone - dm || length > outerReach + dm {
         keep = false
       } else if guarded.contains(current) {
         keep = distance(current) <= RingGeometry.guardedHalfAngle + margin && length >= guardReach - dm
@@ -121,10 +126,11 @@ public struct SelectionTracker {
       }
       if keep { return current }
       selected = nil
-      if length < RingGeometry.deadZone - dm { return nil }
+      if length < RingGeometry.deadZone - dm || length > outerReach + dm { return nil }
     }
-    // Nothing selected: enter only when clearly out of the cancel zone, and a guarded bubble only when aimed and reached.
-    guard length >= RingGeometry.deadZone + dm else { return nil }
+    // Nothing selected: enter only when clearly inside the ring (out of the cancel zone, not past the outer edge),
+    // and a guarded bubble only when aimed and reached.
+    guard length >= RingGeometry.deadZone + dm, length <= outerReach - dm else { return nil }
     if guarded.contains(nearest), distance(nearest) > RingGeometry.guardedHalfAngle || length < guardReach { return nil }
     selected = nearest
     return nearest
