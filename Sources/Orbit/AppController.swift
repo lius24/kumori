@@ -30,7 +30,7 @@ final class AppController {
 
   private func handle(_ plan: DropPlan) {
     switch plan {
-    case .nothing:
+    case .nothing, .recognizeText, .copyImages, .airdrop, .trash:  // action bubbles are wired in plan Task 8
       return
     case .merge(let inputs):
       MergeWindowController.show(inputs: inputs)
