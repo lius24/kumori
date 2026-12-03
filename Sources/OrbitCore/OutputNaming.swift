@@ -61,19 +61,20 @@ public func commitExclusive(_ temp: URL, to destination: URL) throws -> URL {
 }
 
 /// Moves a file or folder to `destination` (same volume) without ever replacing anything: atomic RENAME_EXCL,
-/// stepping to "name 2", "name 3", … when taken. Never deletes `source`, even on failure.
+/// stepping to "name 2", "name 3", … when taken. Numbers already in the name are kept as they are
+/// ("Invoice 2024.pdf" → "Invoice 2024 2.pdf"); folders never get an extension split off. Never deletes `source`.
 public func moveExclusive(_ source: URL, to destination: URL) throws -> URL {
-  let dir = destination.deletingLastPathComponent(), ext = destination.pathExtension
-  var stem = destination.deletingPathExtension().lastPathComponent
-  var n = 1
-  if let m = stem.wholeMatch(of: /(.*) (\d+)/), let k = Int(m.2) { stem = String(m.1); n = k }
+  let isFolder = (try? source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+  let dir = destination.deletingLastPathComponent(), name = destination.lastPathComponent
+  let ext = isFolder ? "" : destination.pathExtension
+  let stem = ext.isEmpty ? name : String(name.dropLast(ext.count + 1))
   var candidate = destination
+  var n = 1
   while true {
     if renamex_np(source.path, candidate.path, UInt32(RENAME_EXCL)) == 0 { return candidate }
     guard errno == EEXIST else { throw ConversionError.writeFailed(candidate) }
     n += 1
-    candidate = dir.appending(path: "\(stem) \(n)")
-    if !ext.isEmpty { candidate.appendPathExtension(ext) }
+    candidate = dir.appending(path: ext.isEmpty ? "\(stem) \(n)" : "\(stem) \(n).\(ext)")
   }
 }
 

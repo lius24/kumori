@@ -58,12 +58,21 @@ public enum RingGeometry {
     return CGVector(dx: r * CGFloat(cos(angle)), dy: r * CGFloat(sin(angle)))
   }
 
-  /// The bubble whose direction is closest to the pointer; nil inside the cancel zone.
-  public static func selectedIndex(pointerOffset v: CGVector, angles: [Double]) -> Int? {
-    guard !angles.isEmpty, hypot(v.dx, v.dy) >= deadZone else { return nil }
+  /// Half-width of a guarded bubble's selectable wedge: 22.5°, i.e. never more than an eighth of the ring.
+  public static let guardedHalfAngle = Double.pi / 8
+
+  /// The bubble whose direction is closest to the pointer; nil inside the cancel zone. `guarded` bubbles (废纸篓)
+  /// are only selected within `guardedHalfAngle` of their own direction and once the pointer is `guardReach` from
+  /// the centre — otherwise nothing is selected, so a small or sloppy movement never picks them.
+  public static func selectedIndex(pointerOffset v: CGVector, angles: [Double], guarded: Set<Int> = [],
+                                   guardReach: CGFloat = 0) -> Int? {
+    let length = hypot(v.dx, v.dy)
+    guard !angles.isEmpty, length >= deadZone else { return nil }
     let pointer = atan2(Double(v.dy), Double(v.dx))
     func distance(_ i: Int) -> Double { abs(remainder(pointer - angles[i], 2 * .pi)) }
-    return angles.indices.min { distance($0) < distance($1) }
+    guard let nearest = angles.indices.min(by: { distance($0) < distance($1) }) else { return nil }
+    if guarded.contains(nearest), distance(nearest) > guardedHalfAngle || length < guardReach { return nil }
+    return nearest
   }
 
 

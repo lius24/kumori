@@ -31,8 +31,7 @@ public enum PDFMaker {
     let fitted = try? renderPage(size: pageSize) { ctx in
       ctx.translateBy(x: (pageSize.width - src.width * scale) / 2, y: (pageSize.height - src.height * scale) / 2)
       ctx.scaleBy(x: scale, y: scale)
-      page.transform(ctx, for: .cropBox)
-      page.draw(with: .cropBox, to: ctx)
+      page.draw(with: .cropBox, to: ctx)  // applies the page's rotation and cropBox origin itself
     }
     return fitted ?? page
   }
