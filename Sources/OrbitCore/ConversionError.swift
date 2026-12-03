@@ -9,6 +9,8 @@ public enum ConversionError: Error, Equatable, Sendable {
   case noText
   case notInTrash
   case insidePhotosLibrary
+  /// A rename between two volumes (EXDEV): the caller moves the file onto the target volume first.
+  case crossVolume
 }
 
 extension ConversionError: LocalizedError {
@@ -22,6 +24,7 @@ extension ConversionError: LocalizedError {
     case .noText: "没有识别到文字"
     case .notInTrash: "已不在废纸篓里，无法放回"
     case .insidePhotosLibrary: "这是“照片”图库里的文件，Orbit 不会动它"
+    case .crossVolume: "原位置和废纸篓不在同一个磁盘上，没能搬回去"
     }
   }
 }

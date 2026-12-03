@@ -9,6 +9,10 @@ final class AppController {
   private let panel = RingPanel()
   private let notifier = Notifier()
   private let converter = ImageConverter()
+  private let airdrop = AirDropSender()
+  /// A finished 识别文字 / 复制为图片 result held back because the user copied something else meanwhile; written when
+  /// they press 复制 on its notification. Only the latest is kept.
+  private var pendingCopy: (id: String, write: () -> Void)?
 
   init(status: StatusMenu) {
     self.status = status
@@ -18,7 +22,7 @@ final class AppController {
     watcher.isPaused = { [unowned self] in status.isPaused }
     watcher.onTrigger = { [unowned self] cursor, urls in
       let bubbles = ringBubbles(urls: urls, webpAvailable: converter.webpAvailable,
-                                airdropAvailable: NSSharingService(named: .sendViaAirDrop) != nil,
+                                airdropAvailable: AirDropSender.isAvailable,
                                 trashAvailable: notifier.canShowAlerts)
       notifier.refreshSettings()  // picks up a change in System Settings for the next drag
       guard !bubbles.isEmpty else { return }
@@ -28,6 +32,11 @@ final class AppController {
     panel.onDrop = { [unowned self] bubble, urls in handle(dropPlan(bubble: bubble, urls: urls)) }
     watcher.start()
     notifier.onPutBack = { [unowned self] items in putBack(items) }
+    notifier.onCopy = { [unowned self] id in
+      guard let pending = pendingCopy, pending.id == id else { return }
+      pending.write()
+      pendingCopy = nil
+    }
     notifier.start()
   }
 
@@ -37,49 +46,50 @@ final class AppController {
       return
     case .recognizeText(let inputs):
       let converter = self.converter
-      runBusy {
-        do {
-          let text = try await Task.detached { try await TextRecognizer(converter: converter).text(in: inputs) }.value
-          NSPasteboard.general.clearContents()
-          NSPasteboard.general.setString(text, forType: .string)
-          self.notifier.copiedText(text)
-        } catch {
-          self.notifier.actionFailed("识别文字失败", inputs[0].url, error)
-        }
+      clipboardJob(inputs, working: "正在识别文字…", failedTitle: "识别文字失败") {
+        try await Task.detached { try await TextRecognizer(converter: converter).recognize(inputs) }.value
+      } write: { text in
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+      } done: { notifier, text, skipped, id in
+        notifier.copiedText(text, skipped: skipped, id: id)
+      } held: { notifier, text, skipped, id in
+        let s = textSummary(text)
+        notifier.readyToCopy("文字已识别好", "\(s.characters) 个字 · \(s.preview)", skipped: skipped, id: id)
       }
     case .copyImages(let inputs):
       let converter = self.converter
-      runBusy {
-        do {
-          let payloads = try await Task.detached { try ImageClipboard.payloads(inputs, converter: converter) }.value
-          self.notifier.copiedImages(try ImageClipboard.write(payloads, to: .general))
-        } catch {
-          self.notifier.actionFailed("复制图片失败", inputs[0].url, error)
-        }
+      clipboardJob(inputs, working: "正在准备图片…", failedTitle: "复制图片失败") {
+        try await Task.detached { try ImageClipboard.payloads(inputs, converter: converter) }.value
+      } write: { payloads in
+        _ = try? ImageClipboard.write(payloads, to: .general)
+      } done: { notifier, payloads, skipped, id in
+        notifier.copiedImages(payloads.count, skipped: skipped, id: id)
+      } held: { notifier, payloads, skipped, id in
+        notifier.readyToCopy("\(payloads.count) 张图片已准备好", "可以粘贴到聊天或文档里", skipped: skipped, id: id)
       }
     case .airdrop(let urls):
-      guard let service = NSSharingService(named: .sendViaAirDrop) else { return }
-      NSApp.activate()  // the AirDrop sheet belongs to the frontmost app
-      service.perform(withItems: urls)
+      airdrop.send(urls)
     case .trash(let urls):
       let result = Trasher().trash(urls)
       notifier.trashed(result.trashed)
-      for (url, error) in result.failed { notifier.actionFailed("没能移到废纸篓", url, error) }
+      notifier.failures("没能移到废纸篓", result.failed.map { FileFailure(url: $0.0, reason: $0.1.localizedDescription) })
     case .merge(let inputs):
       MergeWindowController.show(inputs: inputs)
     case .convertEach(let target, let inputs):
       let outputs = plannedOutputs(for: inputs.map(\.url), fileExtension: target.fileExtension, isTaken: fileExists)
       runBusy {
-        var relocated: [URL] = []
+        var relocated: [URL] = [], failed: [FileFailure] = []
         for (input, output) in zip(inputs, outputs) {
           let converter = self.converter
           do {
             let written = try await Task.detached { try converter.convert(input.url, to: target, destination: output) }.value
             if Self.wasRelocated(input.url, written) { relocated.append(written) }
           } catch {
-            self.notifier.failure(input.url, error)
+            failed.append(FileFailure(url: input.url, reason: error.localizedDescription))
           }
         }
+        self.notifier.failures("转换失败", failed)
         Self.reveal(relocated)
         if !relocated.isEmpty { self.notifier.savedToDownloads(relocated) }
       }
@@ -100,7 +110,7 @@ final class AppController {
             self.notifier.fallback(input.url)
           }
         } catch {
-          self.notifier.failure(input.url, error)
+          self.notifier.failures("转换失败", [FileFailure(url: input.url, reason: error.localizedDescription)])
         }
       }
     }
@@ -108,11 +118,49 @@ final class AppController {
 
   /// Silent when everything is back under its own name; says so when a name had to change or it failed.
   private func putBack(_ items: [TrashedItem]) {
+    var renamed: [(original: URL, restored: URL)] = [], failed: [FileFailure] = []
     for item in items {
       let result = Trasher().putBack([item])
-      for (failed, error) in result.failed { notifier.actionFailed("无法放回", failed.original, error) }
+      failed += result.failed.map { FileFailure(url: $0.0.original, reason: $0.1.localizedDescription) }
       if let restored = result.restored.first, restored.lastPathComponent != item.original.lastPathComponent {
-        notifier.restoredRenamed(item.original, as: restored)
+        renamed.append((item.original, restored))
+      }
+    }
+    notifier.failures("无法放回", failed)
+    notifier.restoredRenamed(renamed)
+  }
+
+  /// 识别文字 / 复制为图片: runs `make` off the main thread; after 1.5 s says it's working. When done, writes the result
+  /// to the clipboard — unless the user copied something else meanwhile: then it's held for the notification's 复制.
+  /// Unreadable files are skipped and named in the result's notification. Every notification of one job shares an
+  /// id, so each replaces the previous one.
+  private func clipboardJob<Result>(
+    _ inputs: [DropInput], working: String, failedTitle: String,
+    make: @escaping () async throws -> (Result, [FileFailure]),
+    write: @escaping (Result) -> Void,
+    done: @escaping (Notifier, Result, [FileFailure], String) -> Void,
+    held: @escaping (Notifier, Result, [FileFailure], String) -> Void
+  ) {
+    let guardian = ClipboardGuard(.general)
+    let id = UUID().uuidString
+    runBusy {
+      let slow = Task { @MainActor in
+        try await Task.sleep(for: .seconds(1.5))
+        self.notifier.working(working, id: id)
+      }
+      do {
+        let (result, skipped) = try await make()
+        slow.cancel()
+        if guardian.isUntouched(.general) {
+          write(result)
+          done(self.notifier, result, skipped, id)
+        } else {
+          self.pendingCopy = (id, { write(result) })
+          held(self.notifier, result, skipped, id)
+        }
+      } catch {
+        slow.cancel()
+        self.notifier.failures(failedTitle, inputs.map { FileFailure(url: $0.url, reason: error.localizedDescription) }, id: id)
       }
     }
   }
