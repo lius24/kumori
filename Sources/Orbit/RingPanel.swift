@@ -42,6 +42,7 @@ final class RingPanel: NSPanel {
 
   /// Animated: the chosen bubble swells, the rest shrink, everything fades (~0.16 s), then the panel leaves.
   func hide(animated: Bool = false) {
+    OrbitLog.write("[ring-debug] hide animated=\(animated) visible=\(isVisible)")
     hideGeneration += 1
     guard isVisible else { return }
     guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
@@ -68,6 +69,7 @@ final class RingPanel: NSPanel {
   /// So: no bubble selected → nothing will be dropped → close now. A bubble selected → the drop callbacks close
   /// the panel; the delayed close is only a safety net.
   func handleMouseUp() {
+    OrbitLog.write("[ring-debug] global mouseUp visible=\(isVisible) selection=\(ring.hasSelection)")
     guard isVisible else { return }
     if ring.hasSelection {
       hideSoonIfStillVisible()
@@ -108,20 +110,10 @@ final class RingView: NSView {
 
   required init?(coder: NSCoder) { fatalError("not used") }
 
-  /// The window server lets drags and clicks fall through fully transparent pixels of a borderless window — once it
-  /// has computed the window's shape, a moment after it appears. Then a pointer resting between bubbles "left" the
-  /// ring and the selection reset. An invisible (1 %) disc makes the whole ring ours; the corners stay click-through,
-  /// so dragging out past the ring still cancels.
-  override var isOpaque: Bool { false }
-
-  override func draw(_ dirtyRect: NSRect) {
-    NSColor.black.withAlphaComponent(0.01).setFill()
-    NSBezierPath(ovalIn: bounds).fill()
-  }
-
   private var center: NSPoint { NSPoint(x: bounds.midX, y: bounds.midY) }
 
   func configure(bubbles list: [Bubble]) {
+    Self.debug("configure \(list.map(\.title))")
     bubbles.forEach { $0.removeFromSuperview() }
     let placed = placeBubbles(list)
     angles = placed.map(\.angle)
@@ -164,6 +156,7 @@ final class RingView: NSView {
                        selected: i == index)
       bubbles[i].layer?.zPosition = scales[i]  // the most magnified bubble draws on top
     }
+    if index != before { Self.debug("select \(before.map(String.init) ?? "-") → \(index.map(String.init) ?? "-") at \(v.map(Self.fmt) ?? "nil")") }
     if index != before, v != nil {
       NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
@@ -174,14 +167,24 @@ final class RingView: NSView {
     return CGVector(dx: p.x - center.x, dy: p.y - center.y)
   }
 
-  override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+  // TEMPORARY diagnostics for the "selection resets while resting" bug — remove once fixed.
+  private static func debug(_ message: String) { OrbitLog.write("[ring-debug] \(message)") }
+  private static func fmt(_ v: CGVector) -> String { String(format: "(%.0f, %.0f) r=%.0f", v.dx, v.dy, hypot(v.dx, v.dy)) }
+
+  override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+    Self.debug("entered at \(Self.fmt(offset(sender))) seq=\(sender.draggingSequenceNumber)")
+    return draggingUpdated(sender)
+  }
 
   override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
     update(pointerOffset: offset(sender))
     return selectedIndex == nil ? [] : .copy
   }
 
-  override func draggingExited(_ sender: NSDraggingInfo?) { update(pointerOffset: nil) }
+  override func draggingExited(_ sender: NSDraggingInfo?) {
+    Self.debug("exited at \(sender.map { Self.fmt(offset($0)) } ?? "nil") mouse=\(NSEvent.mouseLocation) frame=\(window?.frame ?? .zero)")
+    update(pointerOffset: nil)
+  }
 
   override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
     // Drop on what is shown as selected — the same hysteresis as while dragging.
@@ -192,6 +195,6 @@ final class RingView: NSView {
     return true
   }
 
-  override func concludeDragOperation(_ sender: NSDraggingInfo?) { onFinished() }
-  override func draggingEnded(_ sender: NSDraggingInfo) { onFinished() }
+  override func concludeDragOperation(_ sender: NSDraggingInfo?) { Self.debug("conclude"); onFinished() }
+  override func draggingEnded(_ sender: NSDraggingInfo) { Self.debug("ended"); onFinished() }
 }

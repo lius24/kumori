@@ -38,6 +38,9 @@ final class BubbleView: NSView {
     }
     caption.alphaValue = 0
     icon.imageScaling = .scaleProportionallyUpOrDown
+    // NSImageView registers itself as a drop target for files and images by default. Over an icon it would take the
+    // drag from the ring (draggingExited/Entered on every move — the flicker and reset seen with AirDrop/废纸篓).
+    icon.unregisterDraggedTypes()
 
     switch bubble {
     case .convert:
