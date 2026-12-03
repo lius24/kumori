@@ -62,7 +62,7 @@ final class BubbleView: NSView {
     let text: NSColor = on ? .white : .labelColor
     title.textColor = text
     subtitle.textColor = text
-    accent.layer?.backgroundColor = Palette.rackley.cgColor
+    accent.layer?.backgroundColor = Palette.accent.cgColor
     if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
       self.frame = frame
       accent.alphaValue = on ? 1 : 0
