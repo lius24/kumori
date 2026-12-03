@@ -8,6 +8,8 @@ import UserNotifications
 final class Notifier: NSObject {
   /// Called when the user presses 放回 on a trash notification.
   var onPutBack: ([TrashedItem]) -> Void = { _ in }
+  /// Whether banners can appear — without them there is no 放回, so the ring hides 废纸篓. Refreshed on every drag.
+  private(set) var canShowAlerts = false
 
   private nonisolated static let trashCategory = "trash"
   private nonisolated static let putBackAction = "putBack"
@@ -23,6 +25,14 @@ final class Notifier: NSObject {
     ])
     center.requestAuthorization(options: [.alert]) { granted, error in
       if !granted { OrbitLog.write("notifications not authorized: \(error.map { "\($0)" } ?? "user declined or not asked")") }
+      Task { @MainActor in self.refreshSettings() }
+    }
+  }
+
+  func refreshSettings() {
+    UNUserNotificationCenter.current().getNotificationSettings { settings in
+      let ok = settings.authorizationStatus == .authorized && settings.alertSetting == .enabled
+      Task { @MainActor in self.canShowAlerts = ok }
     }
   }
 
@@ -51,6 +61,10 @@ final class Notifier: NSObject {
     guard !items.isEmpty, let data = try? JSONEncoder().encode(items) else { return }
     post(title: "已移到废纸篓", body: Self.names(items.map(\.original)), category: Self.trashCategory,
          userInfo: [Self.itemsKey: data])
+  }
+
+  func restoredRenamed(_ original: URL, as restored: URL) {
+    post(title: "已放回为“\(restored.lastPathComponent)”", body: "原位置已经有同名的“\(original.lastPathComponent)”，没有覆盖它")
   }
 
   func actionFailed(_ title: String, _ url: URL, _ error: Error) {

@@ -97,6 +97,8 @@ final class RingView: NSView {
   private var diameter: CGFloat = 54
   private var radius: CGFloat = 58
   private var selectedIndex: Int?
+  /// 废纸篓's index, selected only with a deliberate aim (see `RingGeometry.selectedIndex`).
+  private var guarded: Set<Int> = []
   var hasSelection: Bool { selectedIndex != nil }
 
   override init(frame: NSRect) {
@@ -116,6 +118,7 @@ final class RingView: NSView {
     radius = RingGeometry.radius(count: placed.count)
     selectedIndex = nil
     bubbles = placed.map { BubbleView(bubble: $0.bubble) }
+    guarded = Set(placed.indices.filter { placed[$0].bubble == .trash })
     bubbles.forEach(addSubview)
     update(pointerOffset: nil)
     layoutSubtreeIfNeeded()
@@ -132,7 +135,7 @@ final class RingView: NSView {
   /// Lays the bubbles out for a pointer offset from the centre (nil = resting) and updates the selection.
   /// A change of selection — including into or out of the cancel zone — gives a haptic tick.
   private func update(pointerOffset v: CGVector?) {
-    let index = v.flatMap { RingGeometry.selectedIndex(pointerOffset: $0, angles: angles) }
+    let index = v.flatMap(select)
     let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let scales = v.map { reduceMotion ? angles.map { _ in 1 } : RingGeometry.scales(pointerOffset: $0, angles: angles, radius: radius) }
       ?? angles.map { _ in 1 }
@@ -150,6 +153,10 @@ final class RingView: NSView {
     selectedIndex = index
   }
 
+  private func select(_ v: CGVector) -> Int? {
+    RingGeometry.selectedIndex(pointerOffset: v, angles: angles, guarded: guarded, guardReach: radius - diameter / 2)
+  }
+
   private func offset(_ info: NSDraggingInfo) -> CGVector {
     let p = convert(info.draggingLocation, from: nil)
     return CGVector(dx: p.x - center.x, dy: p.y - center.y)
@@ -165,7 +172,7 @@ final class RingView: NSView {
   override func draggingExited(_ sender: NSDraggingInfo?) { update(pointerOffset: nil) }
 
   override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-    guard let index = RingGeometry.selectedIndex(pointerOffset: offset(sender), angles: angles) else { return false }
+    guard let index = select(offset(sender)) else { return false }
     let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     guard !urls.isEmpty else { return false }
     onDrop(bubbles[index].bubble, urls)

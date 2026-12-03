@@ -85,3 +85,24 @@ private func read(_ url: URL) throws -> String { try String(contentsOf: url, enc
   let items = [TrashedItem(original: URL(filePath: "/a/b.txt"), trashed: URL(filePath: "/t/b.txt"))]
   #expect(try JSONDecoder().decode([TrashedItem].self, from: JSONEncoder().encode(items)) == items)
 }
+
+/// Numbers that are part of a name are not counters: "Invoice 2024.pdf" must not come back as "Invoice 2025.pdf".
+@Test(arguments: [("Invoice 2024.pdf", "Invoice 2024 2.pdf"), ("IMG 0001.jpg", "IMG 0001 2.jpg"), ("notes", "notes 2")])
+func putBackKeepsTheWholeName(name: String, expected: String) throws {
+  let (trasher, _) = fakeTrasher()
+  let dir = Fixtures.tempDir(), file = dir.appending(path: name)
+  try write("mine", file)
+  let trashed = trasher.trash([file]).trashed
+  try write("other", file)
+  #expect(trasher.putBack(trashed).restored.map(\.lastPathComponent) == [expected])
+}
+
+@Test(arguments: [("Trip 2019", "Trip 2019 2"), ("v1.2 backup", "v1.2 backup 2")])
+func putBackFolderKeepsTheWholeName(name: String, expected: String) throws {
+  let (trasher, _) = fakeTrasher()
+  let dir = Fixtures.tempDir(), folder = dir.appending(path: name, directoryHint: .isDirectory)
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  let trashed = trasher.trash([folder]).trashed
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  #expect(trasher.putBack(trashed).restored.map(\.lastPathComponent) == [expected])
+}

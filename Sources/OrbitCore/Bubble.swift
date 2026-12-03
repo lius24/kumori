@@ -29,15 +29,17 @@ public enum Bubble: Hashable, Sendable {
 public let maxBubbles = 8
 
 /// The bubbles for a drag, in fill order (conversions, 识别文字, 复制为图片, 废纸篓, AirDrop), at most `maxBubbles`.
-/// 废纸篓 never appears for files inside a Photos library.
-public func ringBubbles(urls: [URL], webpAvailable: Bool, airdropAvailable: Bool) -> [Bubble] {
+/// 废纸篓 never appears for files inside a Photos library, when `trashAvailable` is false (no way to show 放回),
+/// or as the only bubble (any release away from the centre would then trash everything).
+public func ringBubbles(urls: [URL], webpAvailable: Bool, airdropAvailable: Bool, trashAvailable: Bool = true) -> [Bubble] {
   guard !urls.isEmpty else { return [] }
   let formats = supportedInputs(urls).map(\.format)
   var bubbles = availableTargets(for: formats, webpAvailable: webpAvailable).map(Bubble.convert)
   if formats.contains(where: { $0.isImage || $0 == .pdf }) { bubbles.append(.recognizeText) }
   if formats.contains(where: \.isImage) { bubbles.append(.copyImage) }
-  if !urls.contains(where: isInsidePhotosLibrary) { bubbles.append(.trash) }
+  if trashAvailable, !urls.contains(where: isInsidePhotosLibrary) { bubbles.append(.trash) }
   if airdropAvailable { bubbles.append(.airdrop) }
+  if bubbles == [.trash] { return [] }
   for dropped in [Bubble.convert(.heic), .convert(.webp)] where bubbles.count > maxBubbles {
     bubbles.removeAll { $0 == dropped }
   }

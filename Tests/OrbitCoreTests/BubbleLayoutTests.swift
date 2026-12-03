@@ -18,7 +18,6 @@ private let photos = URL(filePath: "/u/Pictures/Photos Library.photoslibrary/r/x
     == [.recognizeText, .trash, .airdrop])
   #expect(ringBubbles(urls: [photos], webpAvailable: true, airdropAvailable: true)
     == [.convert(.png), .convert(.heic), .convert(.webp), .convert(.pdf), .recognizeText, .copyImage, .airdrop])
-  #expect(ringBubbles(urls: [zip], webpAvailable: true, airdropAvailable: false) == [.trash])
   #expect(ringBubbles(urls: [], webpAvailable: true, airdropAvailable: true) == [])
 }
 
@@ -55,4 +54,29 @@ private let photos = URL(filePath: "/u/Pictures/Photos Library.photoslibrary/r/x
   #expect(Bubble.convert(.png).title == "PNG")
   #expect(Bubble.convert(.png).subtitle == "无损")
   #expect(Bubble.trash.subtitle == nil)
+}
+
+/// 废纸篓 must never be the only bubble: any release away from the centre would trash everything.
+@Test func trashNeverAlone() {
+  #expect(ringBubbles(urls: [zip], webpAvailable: true, airdropAvailable: false).isEmpty)
+  #expect(ringBubbles(urls: [zip], webpAvailable: true, airdropAvailable: true, trashAvailable: false) == [.airdrop])
+  #expect(!ringBubbles(urls: [heic], webpAvailable: true, airdropAvailable: true, trashAvailable: false).contains(.trash))
+}
+
+/// With few bubbles 废纸篓 would own a huge sector (half the ring for [trash, airdrop]). It is only selected within
+/// 22.5° of its own direction and once the pointer reaches the ring.
+@Test func trashNeedsAimAndReach() {
+  let placed = placeBubbles([.trash, .airdrop])          // trash at the top, AirDrop at the bottom
+  let angles = placed.map(\.angle), trash = placed.firstIndex { $0.bubble == .trash }!
+  let radius = RingGeometry.radius(count: 2), d = RingGeometry.restingDiameter(count: 2)
+  func pick(_ degreesFromTop: Double, _ distance: CGFloat) -> Int? {
+    let a = (90 - degreesFromTop) * .pi / 180
+    return RingGeometry.selectedIndex(pointerOffset: CGVector(dx: distance * CGFloat(cos(a)), dy: distance * CGFloat(sin(a))),
+                                      angles: angles, guarded: [trash], guardReach: radius - d / 2)
+  }
+  #expect(pick(0, 30) == nil)            // a small flick up: not far enough
+  #expect(pick(10, radius) == trash)     // aimed and reached
+  #expect(pick(40, radius) == nil)       // reached, but outside trash's 45° wedge
+  #expect(pick(180, 30) != nil)          // AirDrop keeps the normal rule
+  #expect(pick(180, 30) != trash)
 }

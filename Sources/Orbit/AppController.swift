@@ -18,7 +18,9 @@ final class AppController {
     watcher.isPaused = { [unowned self] in status.isPaused }
     watcher.onTrigger = { [unowned self] cursor, urls in
       let bubbles = ringBubbles(urls: urls, webpAvailable: converter.webpAvailable,
-                                airdropAvailable: NSSharingService(named: .sendViaAirDrop) != nil)
+                                airdropAvailable: NSSharingService(named: .sendViaAirDrop) != nil,
+                                trashAvailable: notifier.canShowAlerts)
+      notifier.refreshSettings()  // picks up a change in System Settings for the next drag
       guard !bubbles.isEmpty else { return }
       panel.show(bubbles: bubbles, around: cursor)
     }
@@ -104,9 +106,15 @@ final class AppController {
     }
   }
 
+  /// Silent when everything is back under its own name; says so when a name had to change or it failed.
   private func putBack(_ items: [TrashedItem]) {
-    let result = Trasher().putBack(items)
-    for (item, error) in result.failed { notifier.actionFailed("无法放回", item.original, error) }
+    for item in items {
+      let result = Trasher().putBack([item])
+      for (failed, error) in result.failed { notifier.actionFailed("无法放回", failed.original, error) }
+      if let restored = result.restored.first, restored.lastPathComponent != item.original.lastPathComponent {
+        notifier.restoredRenamed(item.original, as: restored)
+      }
+    }
   }
 
   /// True when the output went to the fallback folder (e.g. a photo dragged out of Photos).
