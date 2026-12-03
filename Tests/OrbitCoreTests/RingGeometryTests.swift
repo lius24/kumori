@@ -55,3 +55,43 @@ import Testing
     #expect(RingGeometry.panelSide >= 2 * reach)
   }
 }
+
+/// A pointer resting on a boundary must not flip the selection back and forth (each flip is a haptic tick).
+@Test func selectionHasHysteresisBetweenBubbles() {
+  let angles = [Double.pi / 2, 0, -Double.pi / 2, Double.pi]  // top, right, bottom, left
+  var tracker = SelectionTracker(angles: angles)
+  func at(_ degreesFromTop: Double, _ distance: CGFloat = 60) -> Int? {
+    let a = (90 - degreesFromTop) * .pi / 180
+    return tracker.update(pointerOffset: CGVector(dx: distance * CGFloat(cos(a)), dy: distance * CGFloat(sin(a))))
+  }
+  #expect(at(10) == 0)
+  for wobble in [44.0, 46, 44, 46.5, 45] { #expect(at(wobble) == 0) }   // jitter around the 45° boundary
+  #expect(at(52) == 1)                                                   // clearly past it
+  for wobble in [46.0, 44, 46] { #expect(at(wobble) == 1) }
+}
+
+@Test func selectionHasHysteresisAtTheCancelZone() {
+  var tracker = SelectionTracker(angles: [Double.pi / 2, -Double.pi / 2])
+  func up(_ distance: CGFloat) -> Int? { tracker.update(pointerOffset: CGVector(dx: 0, dy: distance)) }
+  #expect(up(21) == nil)
+  #expect(up(23) == nil)     // must clearly leave the cancel zone
+  #expect(up(27) == 0)
+  #expect(up(21) == 0)       // wobbling back across 22 keeps it
+  #expect(up(17) == nil)     // clearly back in the centre: cancel
+}
+
+@Test func guardedBubbleHasHysteresisToo() {
+  let placed = placeBubbles([.trash, .airdrop]), angles = placed.map(\.angle)
+  let trash = placed.firstIndex { $0.bubble == .trash }!
+  var tracker = SelectionTracker(angles: angles, guarded: [trash], guardReach: 40)
+  func at(_ degreesFromTop: Double, _ distance: CGFloat) -> Int? {
+    let a = (90 - degreesFromTop) * .pi / 180
+    return tracker.update(pointerOffset: CGVector(dx: distance * CGFloat(cos(a)), dy: distance * CGFloat(sin(a))))
+  }
+  #expect(at(0, 39) == nil)
+  #expect(at(0, 45) == trash)
+  #expect(at(0, 38) == trash)      // small slip inward keeps it
+  #expect(at(23, 50) == trash)     // just past the 22.5° wedge keeps it
+  #expect(at(30, 50) == nil)       // clearly out
+  #expect(at(23, 50) == nil)       // and re-entry needs the strict wedge
+}
