@@ -25,8 +25,7 @@ final class NameLabelPanel: NSPanel {
     isReleasedWhenClosed = false
     capsule.wantsLayer = true
     capsule.layer?.cornerRadius = Self.height / 2
-    text.alignment = .center
-    text.lineBreakMode = .byClipping
+    Self.configure(text)
     capsule.addSubview(text)
     contentView = capsule
   }
@@ -34,20 +33,43 @@ final class NameLabelPanel: NSPanel {
   override var canBecomeKey: Bool { false }
   override var canBecomeMain: Bool { false }
 
+  /// One line, never wrapped: an attributed string's default paragraph style word-wraps, which pushed the last
+  /// character onto an invisible second line ("AirDro", "废纸").
   private static func string(for bubble: Bubble) -> NSAttributedString {
+    let paragraph = NSMutableParagraphStyle()
+    paragraph.alignment = .center
+    paragraph.lineBreakMode = .byClipping
     let s = NSMutableAttributedString(string: bubble.title, attributes: [
-      .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white,
+      .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white, .paragraphStyle: paragraph,
     ])
     if let sub = bubble.subtitle {
       s.append(NSAttributedString(string: " · \(sub)", attributes: [
         .font: NSFont.systemFont(ofSize: 11, weight: .regular), .foregroundColor: NSColor.white.withAlphaComponent(0.8),
+        .paragraphStyle: paragraph,
       ]))
     }
     return s
   }
 
+  /// Measured with a field configured exactly like the shown one: a text field needs a few points more than the bare
+  /// string (cell insets), and measuring the string alone cut off the last character ("AirDro", "废纸").
+  private static let measurer: NSTextField = {
+    let f = NSTextField(labelWithString: "")
+    configure(f)
+    return f
+  }()
+
+  private static func configure(_ field: NSTextField) {
+    field.alignment = .center
+    field.lineBreakMode = .byClipping
+    field.usesSingleLineMode = true
+    field.maximumNumberOfLines = 1
+    field.cell?.wraps = false
+  }
+
   static func size(for bubble: Bubble) -> CGSize {
-    CGSize(width: ceil(string(for: bubble).size().width) + 2 * padding, height: height)
+    measurer.attributedStringValue = string(for: bubble)
+    return CGSize(width: ceil(measurer.intrinsicContentSize.width) + 2 * padding, height: height)
   }
 
   /// Shows `bubble`'s name in `screenFrame`, or hides the label when `bubble` is nil.
