@@ -7,6 +7,7 @@ let package = Package(
   products: [.library(name: "OrbitCore", targets: ["OrbitCore"])],
   targets: [
     .target(name: "OrbitCore"),
+    .executableTarget(name: "Orbit", dependencies: ["OrbitCore"]),
     .testTarget(name: "OrbitCoreTests", dependencies: ["OrbitCore"]),
   ]
 )
