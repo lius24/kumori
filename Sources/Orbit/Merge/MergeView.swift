@@ -22,7 +22,7 @@ struct MergeView: View {
     .navigationTitle("合并为 PDF")
     .navigationSubtitle(document.subtitle)
     .toolbar { toolbar }
-    .tint(Palette.rackleyColor)
+    .tint(Palette.accentColor)
     .onChange(of: document.pages.map(\.id)) { _, ids in
       selection.formIntersection(ids)
       if let f = focused, !ids.contains(f) { focused = nil }
@@ -58,15 +58,15 @@ struct MergeView: View {
         .padding(6)
         .background(
           RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(isSelected ? Palette.rackleyColor.opacity(0.22) : .clear)
+            .fill(isSelected ? Palette.accentColor.opacity(0.22) : .clear)
         )
         .overlay(
           RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .strokeBorder(isSelected ? Palette.rackleyColor : .clear, lineWidth: 2)
+            .strokeBorder(isSelected ? Palette.accentColor : .clear, lineWidth: 2)
         )
       Text("\(number)")
         .font(.caption)
-        .foregroundStyle(isSelected ? Palette.rackleyColor : .secondary)
+        .foregroundStyle(isSelected ? Palette.accentColor : .secondary)
     }
     .frame(maxWidth: .infinity)
     .contentShape(Rectangle())
@@ -99,7 +99,7 @@ struct MergeView: View {
   }
 
   private var insertionLine: some View {
-    Capsule().fill(Palette.rackleyColor).frame(height: 3)
+    Capsule().fill(Palette.accentColor).frame(height: 3)
   }
 
   /// Click selects one page; ⌘-click toggles; ⇧-click extends from the focused page.

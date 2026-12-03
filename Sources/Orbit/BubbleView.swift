@@ -1,78 +1,97 @@
 import AppKit
 import OrbitCore
 
-/// One glass bubble: format name + one-line purpose. Highlighted = accent fill, white text, 1.18× size.
+/// One glass bubble. Conversions show the format name; actions show an icon. The full name ("PNG · 无损", "识别文字")
+/// is the tab next to the selected bubble (`NameLabelPanel`), clear of the file image that covers the bubble.
+/// Selected = Dark Lava fill (red for 废纸篓), white text.
 @MainActor
 final class BubbleView: NSView {
-  let target: Target
+  let bubble: Bubble
   private let glass = NSVisualEffectView()
-  private let accent = NSView()
+  private let fill = NSView()
   private let title = NSTextField(labelWithString: "")
-  private let subtitle = NSTextField(labelWithString: "")
-  private let restingFrame: NSRect
-  private(set) var isHighlighted = false
+  private let icon = NSImageView()
+  private var scale: CGFloat = 1
+  private var diameter: CGFloat = 54
+  private(set) var isSelected = false
 
-  init(target: Target, center: NSPoint) {
-    self.target = target
-    let d = RingGeometry.bubbleDiameter
-    restingFrame = NSRect(x: center.x - d / 2, y: center.y - d / 2, width: d, height: d)
-    super.init(frame: restingFrame)
+  init(bubble: Bubble) {
+    self.bubble = bubble
+    super.init(frame: .zero)
     wantsLayer = true
     layer?.shadowColor = NSColor.black.cgColor
     layer?.shadowOpacity = 0.18
-    layer?.shadowRadius = 9
+    layer?.shadowRadius = 8
     layer?.shadowOffset = CGSize(width: 0, height: -3)
 
     glass.material = .popover
     glass.blendingMode = .behindWindow
     glass.state = .active
-    accent.wantsLayer = true
-    accent.alphaValue = 0
+    fill.wantsLayer = true
+    fill.alphaValue = 0
+    fill.layer?.backgroundColor = (bubble == .trash ? NSColor.systemRed : Palette.accent).cgColor
 
-    title.stringValue = target.title
-    title.font = .systemFont(ofSize: 13, weight: .semibold)
-    subtitle.stringValue = target.subtitle
-    subtitle.font = .systemFont(ofSize: 9.5)
-    subtitle.alphaValue = 0.65
-    for label in [title, subtitle] { label.alignment = .center; label.textColor = .labelColor }
+    title.alignment = .center
+    title.textColor = .labelColor
+    title.lineBreakMode = .byClipping
+    icon.imageScaling = .scaleProportionallyUpOrDown
+    // NSImageView registers itself as a drop target for files and images by default. Over an icon it would take the
+    // drag from the ring (draggingExited/Entered on every move — the flicker and reset seen with AirDrop/废纸篓).
+    icon.unregisterDraggedTypes()
 
-    for v in [glass, accent, title, subtitle] as [NSView] { addSubview(v) }
+    if case .convert = bubble { title.stringValue = bubble.title } else { icon.image = Self.icon(for: bubble) }
+    for v in [glass, fill, icon, title] as [NSView] { addSubview(v) }
   }
 
   required init?(coder: NSCoder) { fatalError("not used") }
+
+  /// Bubbles are pictures only: the ring view under them receives the drag, so the destination never changes
+  /// as the pointer crosses a bubble.
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// AirDrop and 废纸篓 use Apple's own icons; the other actions use SF Symbols.
+  private static func icon(for bubble: Bubble) -> NSImage? {
+    switch bubble {
+    case .airdrop: NSSharingService(named: .sendViaAirDrop)?.image
+    case .trash: NSImage(named: NSImage.trashEmptyName)
+    case .recognizeText: NSImage(systemSymbolName: "text.viewfinder", accessibilityDescription: bubble.title)
+    case .copyImage: NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: bubble.title)
+    case .convert: nil
+    }
+  }
+
+  /// Places the bubble: `center` in the superview, resting `diameter`, current magnification `scale`.
+  func apply(center: NSPoint, diameter: CGFloat, scale: CGFloat, selected: Bool) {
+    self.diameter = diameter
+    self.scale = scale
+    let side = diameter * scale
+    let resized = abs(side - frame.width) > 0.25
+    frame = NSRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
+    if selected != isSelected {
+      isSelected = selected
+      title.textColor = selected ? .white : .labelColor
+      if icon.image?.isTemplate == true { icon.contentTintColor = selected ? .white : nil }
+      NSAnimationContext.runAnimationGroup { ctx in
+        ctx.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.1
+        fill.animator().alphaValue = selected ? 1 : 0
+      }
+    }
+    if resized { needsLayout = true }
+  }
 
   override func layout() {
     super.layout()
     let b = bounds
     glass.frame = b
     glass.maskImage = Self.circleMask(size: b.size)
-    accent.frame = b
-    accent.layer?.cornerRadius = b.width / 2
-    let titleH: CGFloat = 17, subH: CGFloat = 13
-    let top = (b.height + titleH + subH) / 2
-    title.frame = NSRect(x: 2, y: top - titleH, width: b.width - 4, height: titleH)
-    subtitle.frame = NSRect(x: 2, y: top - titleH - subH, width: b.width - 4, height: subH)
-  }
-
-  func setHighlighted(_ on: Bool) {
-    guard on != isHighlighted else { return }
-    isHighlighted = on
-    let grow = on ? RingGeometry.bubbleDiameter * (RingGeometry.highlightScale - 1) / 2 : 0
-    let frame = restingFrame.insetBy(dx: -grow, dy: -grow)
-    let text: NSColor = on ? .white : .labelColor
-    title.textColor = text
-    subtitle.textColor = text
-    accent.layer?.backgroundColor = Palette.rackley.cgColor
-    if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-      self.frame = frame
-      accent.alphaValue = on ? 1 : 0
-    } else {
-      NSAnimationContext.runAnimationGroup { ctx in
-        ctx.duration = 0.12
-        self.animator().frame = frame
-        accent.animator().alphaValue = on ? 1 : 0
-      }
-    }
+    fill.frame = b
+    fill.layer?.cornerRadius = b.width / 2
+    let k = b.width / 54  // type and icons scale with the bubble
+    title.font = .systemFont(ofSize: 13 * k, weight: .semibold)
+    let titleH = 17 * k
+    title.frame = NSRect(x: 2, y: (b.height - titleH) / 2, width: b.width - 4, height: titleH)
+    let iconSide = b.width * 0.46
+    icon.frame = NSRect(x: (b.width - iconSide) / 2, y: (b.height - iconSide) / 2, width: iconSide, height: iconSide)
   }
 
   // MARK: - Appear / disappear
@@ -114,16 +133,12 @@ final class BubbleView: NSView {
   func animateOut(chosen: Bool, duration: CFTimeInterval) {
     guard let layer, !Self.reduceMotion else { return }
     let a = CABasicAnimation(keyPath: "sublayerTransform")
-    a.toValue = scaled(chosen ? 1.22 : 0.82)
+    a.toValue = scaled(chosen ? 1.15 : 0.82)
     a.duration = duration
     a.timingFunction = CAMediaTimingFunction(name: .easeIn)
     a.fillMode = .forwards
     a.isRemovedOnCompletion = false
     layer.add(a, forKey: "out")
-  }
-
-  func resetAnimations() {
-    layer?.removeAllAnimations()
   }
 
   private static func circleMask(size: NSSize) -> NSImage {
