@@ -25,3 +25,13 @@ import Testing
   #expect(RingGeometry.ringCenter(cursor: CGPoint(x: 700, y: 450), visibleFrame: f) == CGPoint(x: 700, y: 450))
   #expect(RingGeometry.ringCenter(cursor: CGPoint(x: 1439, y: 899), visibleFrame: f) == CGPoint(x: 1440 - h, y: 900 - h))
 }
+
+@Test func selectionByAngles() {
+  let angles = [Double.pi / 2, 0, -Double.pi / 2, Double.pi]  // top, right, bottom, left
+  let s: (CGFloat, CGFloat) -> Int? = {
+    RingGeometry.selectedIndex(pointerOffset: CGVector(dx: $0, dy: $1), angles: angles)
+  }
+  #expect(s(0, 50) == 0); #expect(s(50, 0) == 1); #expect(s(0, -50) == 2); #expect(s(-50, 0) == 3)
+  #expect(s(10, 5) == nil)
+  #expect(RingGeometry.selectedIndex(pointerOffset: CGVector(dx: 40, dy: 40), angles: []) == nil)
+}

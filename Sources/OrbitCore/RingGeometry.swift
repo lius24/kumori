@@ -22,14 +22,16 @@ public enum RingGeometry {
   }
 
   /// The bubble whose direction is closest to the pointer; nil inside the cancel zone.
-  public static func selectedIndex(pointerOffset v: CGVector, count: Int) -> Int? {
-    guard count > 0, hypot(v.dx, v.dy) >= deadZone else { return nil }
+  public static func selectedIndex(pointerOffset v: CGVector, angles: [Double]) -> Int? {
+    guard !angles.isEmpty, hypot(v.dx, v.dy) >= deadZone else { return nil }
     let pointer = atan2(Double(v.dy), Double(v.dx))
-    func distance(_ i: Int) -> Double {
-      let d = abs(remainder(pointer - angle(index: i, count: count), 2 * .pi))
-      return d
-    }
-    return (0..<count).min { distance($0) < distance($1) }
+    func distance(_ i: Int) -> Double { abs(remainder(pointer - angles[i], 2 * .pi)) }
+    return angles.indices.min { distance($0) < distance($1) }
+  }
+
+  /// v1 layout (index 0 at the top, clockwise). Kept until the app moves to `placeBubbles` (plan Task 7).
+  public static func selectedIndex(pointerOffset v: CGVector, count: Int) -> Int? {
+    selectedIndex(pointerOffset: v, angles: (0..<count).map { angle(index: $0, count: count) })
   }
 
   /// Moves the ring centre so the whole panel stays inside `visibleFrame`.

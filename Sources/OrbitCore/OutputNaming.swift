@@ -9,8 +9,12 @@ public var defaultFallbackDirectory: URL {
 /// The folder an output for `source` goes in: normally the source's own folder. Files dragged out of Photos live
 /// inside the library package; their outputs go to `fallback` so Orbit never writes into Photos' private data.
 public func outputDirectory(for source: URL, fallback: URL = defaultFallbackDirectory) -> URL {
-  let insidePhotos = source.pathComponents.contains { $0.lowercased().hasSuffix(".photoslibrary") }
-  return insidePhotos ? fallback : source.deletingLastPathComponent()
+  isInsidePhotosLibrary(source) ? fallback : source.deletingLastPathComponent()
+}
+
+/// True for files inside a Photos library package — Photos' private data, never to be written or trashed.
+public func isInsidePhotosLibrary(_ url: URL) -> Bool {
+  url.pathComponents.contains { $0.lowercased().hasSuffix(".photoslibrary") }
 }
 
 /// Output next to `source` with a new extension; adds " 2", " 3", … Finder-style when taken. Never overwrites.
