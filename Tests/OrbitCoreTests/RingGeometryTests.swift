@@ -95,3 +95,18 @@ import Testing
   #expect(at(30, 50) == nil)       // clearly out
   #expect(at(23, 50) == nil)       // and re-entry needs the strict wedge
 }
+
+/// Past the outer edge of the (magnified) bubbles counts as outside the ring: release = cancel.
+@Test func selectionEndsPastTheRingsOuterEdge() {
+  let n = 3, r = RingGeometry.radius(count: n), d = RingGeometry.restingDiameter(count: n)
+  let outer = RingGeometry.outerReach(count: n)
+  #expect(abs(outer - (r + (RingGeometry.peakScale - 1) * d / 2 + RingGeometry.peakScale * d / 2)) < 0.001)
+  var tracker = SelectionTracker(angles: [Double.pi / 2, -Double.pi / 6, -5 * Double.pi / 6], outerReach: outer)
+  func up(_ distance: CGFloat) -> Int? { tracker.update(pointerOffset: CGVector(dx: 0, dy: distance)) }
+  #expect(up(outer + 10) == nil)      // starting outside: nothing
+  #expect(up(outer - 10) == 0)
+  #expect(up(outer + 2) == 0)         // a small wobble past the edge keeps it
+  #expect(up(outer + 6) == nil)       // clearly outside: cancel
+  #expect(up(outer + 2) == nil)       // and re-entry must be clearly inside
+  #expect(up(outer - 6) == 0)
+}
