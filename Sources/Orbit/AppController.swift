@@ -17,13 +17,13 @@ final class AppController {
   func start() {
     watcher.isPaused = { [unowned self] in status.isPaused }
     watcher.onTrigger = { [unowned self] cursor, urls in
-      let inputs = supportedInputs(urls)
-      let targets = availableTargets(for: inputs.map(\.format), webpAvailable: converter.webpAvailable)
-      guard !targets.isEmpty else { return }
-      panel.show(targets: targets, around: cursor)
+      let bubbles = ringBubbles(urls: urls, webpAvailable: converter.webpAvailable,
+                                airdropAvailable: NSSharingService(named: .sendViaAirDrop) != nil)
+      guard !bubbles.isEmpty else { return }
+      panel.show(bubbles: bubbles, around: cursor)
     }
     watcher.onMouseUp = { [unowned self] in panel.handleMouseUp() }
-    panel.onDrop = { [unowned self] target, inputs in handle(dropPlan(target: target, inputs: inputs)) }
+    panel.onDrop = { [unowned self] bubble, urls in handle(dropPlan(bubble: bubble, urls: urls)) }
     watcher.start()
     notifier.requestAuthorization()
   }

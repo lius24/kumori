@@ -3,11 +3,7 @@ import Foundation
 
 /// Layout and direction-based hit testing for the bubble ring. AppKit coordinates (y up).
 public enum RingGeometry {
-  // v1 constants, used by the app until plan Task 7 moves it to the adaptive sizes below.
-  public static let bubbleDiameter: CGFloat = 66
-  public static let radius: CGFloat = 72
   public static let deadZone: CGFloat = 22
-  public static let highlightScale: CGFloat = 1.18
 
   /// The bubble pointed at grows to this; its neighbours to about 1.15.
   public static let peakScale: CGFloat = 1.45
@@ -62,16 +58,6 @@ public enum RingGeometry {
     return CGVector(dx: r * CGFloat(cos(angle)), dy: r * CGFloat(sin(angle)))
   }
 
-  /// Angle (radians) of bubble `index`: index 0 at the top, then clockwise, evenly spaced.
-  static func angle(index: Int, count: Int) -> Double {
-    .pi / 2 - Double(index) * 2 * .pi / Double(count)
-  }
-
-  public static func bubbleOffset(index: Int, count: Int) -> CGVector {
-    let a = angle(index: index, count: count)
-    return CGVector(dx: radius * cos(a), dy: radius * sin(a))
-  }
-
   /// The bubble whose direction is closest to the pointer; nil inside the cancel zone.
   public static func selectedIndex(pointerOffset v: CGVector, angles: [Double]) -> Int? {
     guard !angles.isEmpty, hypot(v.dx, v.dy) >= deadZone else { return nil }
@@ -80,10 +66,6 @@ public enum RingGeometry {
     return angles.indices.min { distance($0) < distance($1) }
   }
 
-  /// v1 layout (index 0 at the top, clockwise). Kept until the app moves to `placeBubbles` (plan Task 7).
-  public static func selectedIndex(pointerOffset v: CGVector, count: Int) -> Int? {
-    selectedIndex(pointerOffset: v, angles: (0..<count).map { angle(index: $0, count: count) })
-  }
 
   /// Moves the ring centre so the whole panel stays inside `visibleFrame`.
   public static func ringCenter(cursor: CGPoint, visibleFrame f: CGRect) -> CGPoint {
