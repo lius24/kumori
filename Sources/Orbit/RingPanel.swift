@@ -40,8 +40,11 @@ final class RingPanel: NSPanel {
   override var canBecomeKey: Bool { false }
   override var canBecomeMain: Bool { false }
 
-  func show(bubbles: [Bubble], around cursor: NSPoint) {
+  /// `webFormat`: for a browser image, the format the bubbles were chosen for — the drag's image data in that
+  /// format is the one kept for the fallback.
+  func show(bubbles: [Bubble], around cursor: NSPoint, webFormat: Format? = nil) {
     hideGeneration += 1
+    ring.webFormat = webFormat
     let screen = NSScreen.screens.first { NSMouseInRect(cursor, $0.frame, false) } ?? NSScreen.main
     let center = RingGeometry.ringCenter(cursor: cursor, visibleFrame: screen?.visibleFrame ?? .infinite)
     let side = RingGeometry.panelSide
@@ -111,6 +114,7 @@ final class RingView: NSView {
   var onLabel: (Bubble?, NSRect) -> Void = { _, _ in }
   /// Usable screen area relative to the ring centre; the name label is kept inside it.
   var labelBounds: CGRect = .infinite
+  var webFormat: Format?
   private var bubbles: [BubbleView] = []
   private var angles: [Double] = []
   private var diameter: CGFloat = 54
@@ -236,7 +240,7 @@ final class RingView: NSView {
       return true
     }
     let receiver = (pb.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver])?.first
-    let fallback = Self.imageData(pb)
+    let fallback = Self.imageData(pb, preferring: webFormat)
     guard receiver != nil || fallback != nil else { return false }
     onDrop(bubbles[index].bubble, .promised(receiver, fallback: fallback))
     return true
@@ -245,9 +249,10 @@ final class RingView: NSView {
   private static let jpeg = NSPasteboard.PasteboardType("public.jpeg")
 
   /// The image data a browser puts on the drag, read now: the pasteboard is gone once the drag ends.
-  private static func imageData(_ pb: NSPasteboard) -> (Data, Format)? {
-    for (type, format) in [(NSPasteboard.PasteboardType.png, Format.png), (jpeg, .jpg), (.tiff, .tiff)] {
-      if let data = pb.data(forType: type) { return (data, format) }
+  private static func imageData(_ pb: NSPasteboard, preferring predicted: Format?) -> (Data, Format)? {
+    let types: [Format: NSPasteboard.PasteboardType] = [.png: .png, .jpg: jpeg, .tiff: .tiff]
+    for format in fallbackOrder(preferring: predicted) {
+      if let type = types[format], let data = pb.data(forType: type) { return (data, format) }
     }
     return nil
   }
