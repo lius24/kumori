@@ -60,3 +60,16 @@ import Testing
                           fallbackDirectory: dl, isTaken: { _ in false }) == URL(filePath: "/dl/s.jpg"))
   #expect(outputDirectory(for: URL(filePath: "/x/s.png"), fallback: dl) == URL(filePath: "/x/"))
 }
+
+@Test func zipDestinationNames() {
+  let none: (URL) -> Bool = { _ in false }
+  #expect(zipDestination(for: [URL(filePath: "/x/a.txt")], isTaken: none) == URL(filePath: "/x/a.txt.zip"))
+  #expect(zipDestination(for: [URL(filePath: "/x/Fold/")], isTaken: none) == URL(filePath: "/x/Fold.zip"))
+  #expect(zipDestination(for: [URL(filePath: "/x/a"), URL(filePath: "/y/b")], isTaken: none) == URL(filePath: "/x/归档.zip"))
+  #expect(zipDestination(for: [URL(filePath: "/x/a"), URL(filePath: "/x/b")], isTaken: { $0.lastPathComponent == "归档.zip" })
+    == URL(filePath: "/x/归档 2.zip"))
+}
+
+@Test func copyPathsJoinsLines() {
+  #expect(copyPathsText([URL(filePath: "/x/报告 \"终稿\".docx"), URL(filePath: "/y/b")]) == "/x/报告 \"终稿\".docx\n/y/b")
+}

@@ -9,11 +9,14 @@ public enum DropPlan: Equatable, Sendable {
   case copyImages([DropInput])
   case airdrop([URL])
   case trash([URL])
+  case zip([URL])
+  case copyPaths([URL])
   case nothing
 }
 
 /// What a drop on `bubble` does. Conversions, 识别文字 and 复制为图片 use only the files Orbit can read;
-/// AirDrop and 废纸篓 take everything dragged. Nothing inside a Photos library is ever trashed.
+/// AirDrop, 废纸篓, zip and 复制路径 take everything dragged. Nothing without a real location (Photos' library, temporary
+/// files) is ever trashed, zipped or linked.
 public func dropPlan(bubble: Bubble, urls: [URL]) -> DropPlan {
   let inputs = supportedInputs(urls)
   switch bubble {
@@ -25,12 +28,14 @@ public func dropPlan(bubble: Bubble, urls: [URL]) -> DropPlan {
   case .copyImage:
     let todo = inputs.filter(\.format.isImage)
     return todo.isEmpty ? .nothing : .copyImages(todo)
-  case .zip, .copyPath:
-    return .nothing
+  case .zip:
+    return urls.isEmpty || urls.contains(where: hasNoRealLocation) ? .nothing : .zip(urls)
+  case .copyPath:
+    return urls.isEmpty || urls.contains(where: hasNoRealLocation) ? .nothing : .copyPaths(urls)
   case .airdrop:
     return urls.isEmpty ? .nothing : .airdrop(urls)
   case .trash:
-    return urls.isEmpty || urls.contains(where: isInsidePhotosLibrary) ? .nothing : .trash(urls)
+    return urls.isEmpty || urls.contains(where: hasNoRealLocation) ? .nothing : .trash(urls)
   }
 }
 

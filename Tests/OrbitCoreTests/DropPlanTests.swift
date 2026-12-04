@@ -31,3 +31,12 @@ private let p2 = DropInput(url: URL(filePath: "/x/p2.pdf"), format: .pdf)
   #expect(dropPlan(bubble: .airdrop, urls: []) == .nothing)
   #expect(dropPlan(bubble: .trash, urls: [URL(filePath: "/u/Photos Library.photoslibrary/x.jpeg")]) == .nothing)
 }
+
+@Test func zipAndCopyPathPlans() {
+  let a = URL(filePath: "/x/a.txt"), t = URL(filePath: "/var/folders/T/s.png")
+  #expect(dropPlan(bubble: .zip, urls: [a]) == .zip([a]))
+  #expect(dropPlan(bubble: .zip, urls: [a, t]) == .nothing)
+  #expect(dropPlan(bubble: .copyPath, urls: [a]) == .copyPaths([a]))
+  #expect(dropPlan(bubble: .copyPath, urls: []) == .nothing)
+  #expect(dropPlan(bubble: .trash, urls: [t]) == .nothing)
+}

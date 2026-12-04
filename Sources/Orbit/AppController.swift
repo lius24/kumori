@@ -50,7 +50,7 @@ final class AppController {
 
   private func handle(_ plan: DropPlan) {
     switch plan {
-    case .nothing:
+    case .nothing, .zip, .copyPaths:  // zip and 复制路径 are wired in the next commit
       return
     case .recognizeText(let inputs):
       let converter = self.converter

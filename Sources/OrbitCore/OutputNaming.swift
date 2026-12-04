@@ -110,6 +110,24 @@ public func relocateExclusive(_ source: URL, to destination: URL,
   }
 }
 
+/// Where 压缩为 zip writes, Finder-style: one item → "<its full name>.zip" next to it ("a.txt.zip", "Fold.zip");
+/// several → "归档.zip" next to the first. Adds " 2", " 3", … when taken.
+public func zipDestination(for items: [URL], isTaken: (URL) -> Bool) -> URL {
+  let dir = items[0].deletingLastPathComponent()
+  let stem = items.count == 1 ? items[0].lastPathComponent : "归档"
+  var n = 1
+  while true {
+    let candidate = dir.appending(path: (n == 1 ? stem : "\(stem) \(n)") + ".zip")
+    if !isTaken(candidate) { return candidate }
+    n += 1
+  }
+}
+
+/// 复制路径: one full path per line, as is (no quoting or escaping).
+public func copyPathsText(_ urls: [URL]) -> String {
+  urls.map(\.path).joined(separator: "\n")
+}
+
 /// Default name for the merged PDF: "IMG_2041 等 4 个文件.pdf".
 public func mergeDefaultName(first: URL, fileCount: Int) -> String {
   "\(first.deletingPathExtension().lastPathComponent) 等 \(fileCount) 个文件.pdf"
