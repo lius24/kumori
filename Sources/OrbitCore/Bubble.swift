@@ -5,6 +5,8 @@ public enum Bubble: Hashable, Sendable {
   case convert(Target)
   case recognizeText
   case copyImage
+  case zip
+  case copyPath
   case airdrop
   case trash
 
@@ -13,6 +15,8 @@ public enum Bubble: Hashable, Sendable {
     case .convert(let t): t.title
     case .recognizeText: "识别文字"
     case .copyImage: "复制为图片"
+    case .zip: "压缩为 zip"
+    case .copyPath: "复制路径"
     case .airdrop: "AirDrop"
     case .trash: "废纸篓"
     }
@@ -28,22 +32,76 @@ public enum Bubble: Hashable, Sendable {
 /// Most bubbles the ring shows; with more, directions get too narrow to pick reliably.
 public let maxBubbles = 8
 
-/// The bubbles for a drag, in fill order (conversions, 识别文字, 复制为图片, 废纸篓, AirDrop), at most `maxBubbles`.
-/// 废纸篓 never appears for files inside a Photos library, when `trashAvailable` is false (no way to show 放回),
-/// or as the only bubble (any release away from the centre would then trash everything).
-public func ringBubbles(urls: [URL], webpAvailable: Bool, airdropAvailable: Bool, trashAvailable: Bool = true) -> [Bubble] {
-  guard !urls.isEmpty else { return [] }
-  let formats = supportedInputs(urls).map(\.format)
+/// What is being dragged: files (Finder, screenshot thumbnail, Photos) or one image out of a web page, which has
+/// no file until it is dropped.
+public enum DragContent: Equatable, Sendable {
+  case files([URL])
+  case webImage(Format)
+}
+
+/// When a drag would show more than `maxBubbles`, these go first, in this order.
+let overflowOrder: [Bubble] = [.convert(.heic), .convert(.webp), .copyPath, .zip]
+
+/// The bubbles for a drag, in fill order (conversions, 识别文字, 复制为图片, zip, 复制路径, 废纸篓, AirDrop), at most
+/// `maxBubbles`. Kinds in `disabled` (unticked in the menu) never appear.
+/// 废纸篓, zip and 复制路径 need a real location: not for web images, Photos' library or temporary files.
+/// 废纸篓 also needs `trashAvailable` (a way to show 放回) and is never the only bubble (any release away from the
+/// centre would then trash everything).
+public func ringBubbles(_ content: DragContent, webpAvailable: Bool, airdropAvailable: Bool, trashAvailable: Bool = true,
+                        disabled: Set<BubbleKind> = []) -> [Bubble] {
+  let all = candidateBubbles(content, webpAvailable: webpAvailable, airdropAvailable: airdropAvailable,
+                             trashAvailable: trashAvailable).filter { !disabled.contains($0.kind) }
+  if all == [.trash] { return [] }
+  return capped(all).kept
+}
+
+public func ringBubbles(urls: [URL], webpAvailable: Bool, airdropAvailable: Bool, trashAvailable: Bool = true,
+                        disabled: Set<BubbleKind> = []) -> [Bubble] {
+  ringBubbles(.files(urls), webpAvailable: webpAvailable, airdropAvailable: airdropAvailable,
+              trashAvailable: trashAvailable, disabled: disabled)
+}
+
+/// Every bubble that applies, before the user's choices and the cap.
+func candidateBubbles(_ content: DragContent, webpAvailable: Bool, airdropAvailable: Bool, trashAvailable: Bool) -> [Bubble] {
+  let formats: [Format], located: Bool
+  switch content {
+  case .files(let urls):
+    guard !urls.isEmpty else { return [] }
+    formats = supportedInputs(urls).map(\.format)
+    located = !urls.contains(where: hasNoRealLocation)
+  case .webImage(let format):
+    formats = [format]
+    located = false
+  }
   var bubbles = availableTargets(for: formats, webpAvailable: webpAvailable).map(Bubble.convert)
   if formats.contains(where: { $0.isImage || $0 == .pdf }) { bubbles.append(.recognizeText) }
   if formats.contains(where: \.isImage) { bubbles.append(.copyImage) }
-  if trashAvailable, !urls.contains(where: isInsidePhotosLibrary) { bubbles.append(.trash) }
+  if located { bubbles += [.zip, .copyPath] }
+  if located, trashAvailable { bubbles.append(.trash) }
   if airdropAvailable { bubbles.append(.airdrop) }
-  if bubbles == [.trash] { return [] }
-  for dropped in [Bubble.convert(.heic), .convert(.webp)] where bubbles.count > maxBubbles {
-    bubbles.removeAll { $0 == dropped }
-  }
   return bubbles
+}
+
+/// Removes bubbles in `overflowOrder` until at most `maxBubbles` are left.
+func capped(_ bubbles: [Bubble]) -> (kept: [Bubble], dropped: [Bubble]) {
+  var kept = bubbles, dropped: [Bubble] = []
+  for b in overflowOrder where kept.count > maxBubbles && kept.contains(b) {
+    kept.removeAll { $0 == b }
+    dropped.append(b)
+  }
+  return (kept, dropped)
+}
+
+/// A line for the menu when, with these choices, dragging one image would show more than `maxBubbles`:
+/// which bubbles get hidden first. Checks a JPG and a HEIC (they hide different ones). Nil when everything fits.
+public func overflowHint(disabled: Set<BubbleKind>, webpAvailable: Bool) -> String? {
+  let dropped = Set(["jpg", "heic"].flatMap { ext in
+    capped(candidateBubbles(.files([URL(filePath: "/x/a.\(ext)")]), webpAvailable: webpAvailable,
+                            airdropAvailable: true, trashAvailable: true).filter { !disabled.contains($0.kind) }).dropped
+  })
+  guard !dropped.isEmpty else { return nil }
+  let names = overflowOrder.filter(dropped.contains).map(\.kind.menuTitle)
+  return "拖图片时会有气泡放不下，先藏：" + names.joined(separator: "、")
 }
 
 /// A bubble and its direction on the ring, in radians (0 = right, counter-clockwise positive).

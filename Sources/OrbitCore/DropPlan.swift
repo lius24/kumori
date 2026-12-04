@@ -25,6 +25,8 @@ public func dropPlan(bubble: Bubble, urls: [URL]) -> DropPlan {
   case .copyImage:
     let todo = inputs.filter(\.format.isImage)
     return todo.isEmpty ? .nothing : .copyImages(todo)
+  case .zip, .copyPath:
+    return .nothing
   case .airdrop:
     return urls.isEmpty ? .nothing : .airdrop(urls)
   case .trash:
