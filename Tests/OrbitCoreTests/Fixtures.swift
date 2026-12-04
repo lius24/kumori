@@ -5,8 +5,10 @@ import UniformTypeIdentifiers
 
 /// Test-only helpers: build images on the fly and inspect outputs.
 enum Fixtures {
+  /// Under /private/tmp, not the per-user temporary area (/var/folders): Orbit treats files there as having no real
+  /// location and sends their outputs to ~/Downloads, which would make tests write into the user's Downloads.
   static func tempDir(_ name: String = "orbit-test") -> URL {
-    let dir = FileManager.default.temporaryDirectory.appending(path: "\(name)-\(UUID().uuidString)")
+    let dir = URL(filePath: "/private/tmp/OrbitTests", directoryHint: .isDirectory).appending(path: "\(name)-\(UUID().uuidString)")
     try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     return dir
   }

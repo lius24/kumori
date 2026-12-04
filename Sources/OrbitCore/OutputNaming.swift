@@ -6,10 +6,23 @@ public var defaultFallbackDirectory: URL {
     ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Downloads")
 }
 
-/// The folder an output for `source` goes in: normally the source's own folder. Files dragged out of Photos live
-/// inside the library package; their outputs go to `fallback` so Orbit never writes into Photos' private data.
+/// The folder an output for `source` goes in: normally the source's own folder. Sources with no real location
+/// (inside Photos' library, or a system temporary folder such as a screenshot thumbnail's) send outputs to `fallback`,
+/// so Orbit never writes into Photos' private data or somewhere that is cleaned up behind the user's back.
 public func outputDirectory(for source: URL, fallback: URL = defaultFallbackDirectory) -> URL {
-  isInsidePhotosLibrary(source) ? fallback : source.deletingLastPathComponent()
+  hasNoRealLocation(source) ? fallback : source.deletingLastPathComponent()
+}
+
+/// True for files in the per-user temporary area (`/var/folders/…`): screenshot thumbnails, images Orbit received
+/// from a browser. They vanish on their own, so nothing should be written next to them, trashed, zipped or linked.
+public func isTemporaryItem(_ url: URL) -> Bool {
+  let path = url.path
+  return path.hasPrefix("/var/folders/") || path.hasPrefix("/private/var/folders/")
+}
+
+/// Places the user can't see or keep: Photos' library and the temporary area.
+public func hasNoRealLocation(_ url: URL) -> Bool {
+  isInsidePhotosLibrary(url) || isTemporaryItem(url)
 }
 
 /// True for files inside a Photos library package — Photos' private data, never to be written or trashed.

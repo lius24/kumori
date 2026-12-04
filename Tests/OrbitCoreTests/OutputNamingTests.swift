@@ -44,3 +44,19 @@ import Testing
   #expect(uniqueOutputURL(for: photos, fileExtension: "png", fallbackDirectory: downloads) { _ in false }.path
           == "/Users/u/Downloads/X_1_105_c.png")
 }
+
+@Test func temporaryItemsAreDetected() {
+  #expect(isTemporaryItem(URL(filePath: "/var/folders/xb/0v/T/TemporaryItems/NSIRD_screencaptureui_1P5aMy/Screenshot.png")))
+  #expect(isTemporaryItem(URL(filePath: "/private/var/folders/xb/0v/T/x.png")))
+  #expect(isTemporaryItem(FileManager.default.temporaryDirectory.appending(path: "Orbit-web/a/b.jpeg")))
+  #expect(!isTemporaryItem(URL(filePath: "/Users/me/var/folders/a.png")))
+  #expect(!isTemporaryItem(URL(filePath: "/Users/me/Desktop/a.png")))
+}
+
+@Test func temporarySourcesGoToFallback() {
+  let dl = URL(filePath: "/dl")
+  #expect(outputDirectory(for: URL(filePath: "/var/folders/xb/T/s.png"), fallback: dl) == dl)
+  #expect(uniqueOutputURL(for: URL(filePath: "/private/var/folders/xb/T/s.png"), fileExtension: "jpg",
+                          fallbackDirectory: dl, isTaken: { _ in false }) == URL(filePath: "/dl/s.jpg"))
+  #expect(outputDirectory(for: URL(filePath: "/x/s.png"), fallback: dl) == URL(filePath: "/x/"))
+}
