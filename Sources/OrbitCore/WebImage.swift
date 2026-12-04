@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 
 /// The format of an image dragged out of a browser (or another app that offers a file promise instead of a file).
 /// With a promised file type, only that counts — a GIF also offers a PNG of its first frame, which isn't what the
@@ -58,4 +59,20 @@ public struct WebImageStore: Sendable {
       if changed < now.addingTimeInterval(-olderThan) { try? fm.removeItem(at: folder) }
     }
   }
+}
+
+/// Which image data on the drag to fall back to when the browser's file doesn't come: the format the ring's bubbles
+/// were chosen for first, so a JPEG never comes back as a PNG (where 转 PNG would then do nothing).
+public func fallbackOrder(preferring predicted: Format?) -> [Format] {
+  let usual: [Format] = [.png, .jpg, .tiff]
+  guard let predicted, usual.contains(predicted) else { return usual }
+  return [predicted] + usual.filter { $0 != predicted }
+}
+
+/// True when the file a browser delivered is something Orbit can work with: an image extension Orbit routes, and
+/// contents ImageIO can actually read (a CDN may hand back an error page under an image name).
+public func deliveredImageIsUsable(_ url: URL) -> Bool {
+  guard Format.detect(url)?.isImage == true,
+        let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return false }
+  return CGImageSourceGetCount(source) > 0 && CGImageSourceGetType(source) != nil
 }

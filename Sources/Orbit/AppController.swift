@@ -31,11 +31,21 @@ final class AppController {
                                 trashAvailable: notifier.canShowAlerts, disabled: status.disabledBubbles)
       notifier.refreshSettings()  // picks up a change in System Settings for the next drag
       guard !bubbles.isEmpty else { return }
-      panel.show(bubbles: bubbles, around: cursor)
+      var webFormat: Format?
+      if case .webImage(let format) = content { webFormat = format }
+      panel.show(bubbles: bubbles, around: cursor, webFormat: webFormat)
     }
     watcher.onMouseUp = { [unowned self] in panel.handleMouseUp() }
     panel.onDrop = { [unowned self] bubble, items in
-      resolve(items) { [unowned self] urls in handle(dropPlan(bubble: bubble, urls: urls)) }
+      resolve(items) { [unowned self] urls in
+        let plan = dropPlan(bubble: bubble, urls: urls)
+        if case .nothing = plan, case .promised = items, let url = urls.first {
+          // The browser's image turned out not to fit the bubble (e.g. it came as PNG and 转 PNG was chosen).
+          notifier.failures("这张网页图片没法这样处理",
+                            [FileFailure(url: url, reason: "浏览器给的是 \(url.pathExtension.uppercased()) 图片，这个操作用不上")])
+        }
+        handle(plan)
+      }
     }
     watcher.start()
     notifier.onPutBack = { [unowned self] items in putBack(items) }
@@ -159,11 +169,12 @@ final class AppController {
     let once = Once()
     let finish: @MainActor (URL?, String) -> Void = { url, reason in
       guard once.claim() else { return }
-      if let url { then([url]); return }
+      // A delivered file Orbit can't read (odd extension, an error page under an image name) falls back too.
+      if let url, deliveredImageIsUsable(url) { then([url]); return }
       if let (data, format) = fallback, let written = try? store.writeFallback(data, format: format, in: folder) {
         then([written])
       } else {
-        failed(reason)
+        failed(url.map { "浏览器给的文件“\($0.lastPathComponent)”读不出来" } ?? reason)
       }
     }
     guard let receiver else { finish(nil, "浏览器没有提供图片文件"); return }

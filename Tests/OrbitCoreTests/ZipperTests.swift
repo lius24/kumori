@@ -74,3 +74,46 @@ private func leftovers(_ dir: URL) throws -> [String] {
   #expect(try unzip(out) == ["a.txt": "a", "b.txt": "b"])
   #expect(try leftovers(dir).isEmpty)
 }
+
+private func setLocked(_ url: URL, _ locked: Bool) throws {
+  try FileManager.default.setAttributes([.immutable: locked], ofItemAtPath: url.path)
+}
+
+/// Finder-Locked items (uchg) can't be renamed or removed; zipping them must still work and leave nothing behind.
+@Test func zipSeveralWithLockedItems() throws {
+  let dir = Fixtures.tempDir()
+  try write("a", dir.appending(path: "a.txt"))
+  try write("c", dir.appending(path: "Sub/c.txt"))
+  try setLocked(dir.appending(path: "a.txt"), true)
+  try setLocked(dir.appending(path: "Sub/c.txt"), true)
+  defer {
+    try? setLocked(dir.appending(path: "a.txt"), false)
+    try? setLocked(dir.appending(path: "Sub/c.txt"), false)
+  }
+  let items = [dir.appending(path: "a.txt"), dir.appending(path: "Sub", directoryHint: .isDirectory)]
+  let out = try Zipper.zip(items, to: dir.appending(path: "归档.zip"))
+  #expect(try unzip(out) == ["a.txt": "a", "Sub/c.txt": "c"])
+  #expect(try leftovers(dir).isEmpty)
+  #expect(try leftovers(dir.appending(path: "Sub")).isEmpty)
+}
+
+/// A folder and a file inside it, child first (Finder search results): staging must not land inside the folder,
+/// or copying the folder would copy into itself.
+@Test func zipFolderWithItsOwnChild() throws {
+  let dir = Fixtures.tempDir()
+  try write("a", dir.appending(path: "X/a.txt"))
+  let folder = dir.appending(path: "X", directoryHint: .isDirectory)
+  let items = [folder.appending(path: "a.txt"), folder]
+  let out = try Zipper.zip(items, to: zipDestination(for: items, isTaken: fileExists))
+  #expect(try unzip(out) == ["a.txt": "a", "X/a.txt": "a"])
+  #expect(try leftovers(folder).isEmpty)
+}
+
+@Test func removeTreeClearsLocks() throws {
+  let dir = Fixtures.tempDir()
+  try write("c", dir.appending(path: "Sub/c.txt"))
+  try setLocked(dir.appending(path: "Sub/c.txt"), true)
+  try setLocked(dir.appending(path: "Sub"), true)
+  removeTree(dir)
+  #expect(!FileManager.default.fileExists(atPath: dir.path))
+}
