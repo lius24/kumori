@@ -78,6 +78,12 @@ final class Notifier: NSObject {
          category: Self.copyCategory, id: id)
   }
 
+  /// 复制路径 has no visible effect, so it always says so.
+  func copiedPaths(_ urls: [URL]) {
+    guard let first = urls.first?.path else { return }
+    post(title: urls.count == 1 ? "已复制路径" : "已复制 \(urls.count) 个路径", body: urls.count == 1 ? first : "\(first) 等")
+  }
+
   func savedToDownloads(_ urls: [URL]) {
     post(title: "已存到“下载”", body: Self.names(urls))
   }

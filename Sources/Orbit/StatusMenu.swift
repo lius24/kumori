@@ -1,13 +1,19 @@
 import AppKit
+import OrbitCore
 import ServiceManagement
 
-/// The menu bar icon and its menu: 暂停/恢复, 登录时启动, 关于, 退出.
+/// The menu bar icon and its menu: 暂停/恢复, 气泡 (which bubbles show), 登录时启动, 关于, 退出.
 @MainActor
 final class StatusMenu: NSObject {
   private var item: NSStatusItem?
   private let pauseItem = NSMenuItem(title: "暂停 Orbit", action: #selector(togglePause), keyEquivalent: "")
   private let loginItem = NSMenuItem(title: "登录时启动", action: #selector(toggleLogin), keyEquivalent: "")
+  private let bubblesMenu = NSMenu()
   private var busyCount = 0
+  /// Bubbles the user unticked under 气泡; saved in UserDefaults.
+  private(set) var disabledBubbles = BubbleSettings.load(.standard)
+  /// Whether WebP conversion is possible (cwebp installed) — the overflow hint counts it.
+  var webpAvailable: () -> Bool = { true }
 
   private(set) var isPaused = false {
     didSet { pauseItem.title = isPaused ? "恢复 Orbit" : "暂停 Orbit"; refreshIcon() }
@@ -17,7 +23,14 @@ final class StatusMenu: NSObject {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     self.item = item
     let menu = NSMenu()
-    for i in [pauseItem, loginItem] { i.target = self; menu.addItem(i) }
+    pauseItem.target = self
+    menu.addItem(pauseItem)
+    let bubbles = NSMenuItem(title: "气泡", action: nil, keyEquivalent: "")
+    bubbles.submenu = bubblesMenu
+    bubblesMenu.delegate = self
+    menu.addItem(bubbles)
+    loginItem.target = self
+    menu.addItem(loginItem)
     menu.addItem(.separator())
     let about = NSMenuItem(title: "关于 Orbit", action: #selector(showAbout), keyEquivalent: "")
     about.target = self
@@ -44,6 +57,30 @@ final class StatusMenu: NSObject {
 
   @objc private func togglePause() { isPaused.toggle() }
 
+  @objc private func toggleBubble(_ sender: NSMenuItem) {
+    guard let raw = sender.representedObject as? String, let kind = BubbleKind(rawValue: raw) else { return }
+    if disabledBubbles.contains(kind) { disabledBubbles.remove(kind) } else { disabledBubbles.insert(kind) }
+    BubbleSettings.save(disabledBubbles, to: .standard)
+  }
+
+  /// One tick per bubble; below them, which bubbles get hidden first when an image drag has too many.
+  private func rebuildBubblesMenu() {
+    bubblesMenu.removeAllItems()
+    for kind in BubbleKind.allCases {
+      let item = NSMenuItem(title: kind.menuTitle, action: #selector(toggleBubble), keyEquivalent: "")
+      item.target = self
+      item.representedObject = kind.rawValue
+      item.state = disabledBubbles.contains(kind) ? .off : .on
+      bubblesMenu.addItem(item)
+    }
+    if let hint = overflowHint(disabled: disabledBubbles, webpAvailable: webpAvailable()) {
+      bubblesMenu.addItem(.separator())
+      let item = NSMenuItem(title: hint, action: nil, keyEquivalent: "")
+      item.isEnabled = false
+      bubblesMenu.addItem(item)
+    }
+  }
+
   @objc private func toggleLogin() {
     let service = SMAppService.mainApp
     do {
@@ -67,6 +104,7 @@ final class StatusMenu: NSObject {
 
 extension StatusMenu: NSMenuDelegate {
   func menuNeedsUpdate(_ menu: NSMenu) {
+    if menu === bubblesMenu { rebuildBubblesMenu(); return }
     loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
   }
 }

@@ -23,10 +23,11 @@ final class AppController {
 
   func start() {
     watcher.isPaused = { [unowned self] in status.isPaused }
+    status.webpAvailable = { [unowned self] in converter.webpAvailable }
     watcher.onTrigger = { [unowned self] cursor, urls in
       let bubbles = ringBubbles(urls: urls, webpAvailable: converter.webpAvailable,
                                 airdropAvailable: AirDropSender.isAvailable,
-                                trashAvailable: notifier.canShowAlerts)
+                                trashAvailable: notifier.canShowAlerts, disabled: status.disabledBubbles)
       notifier.refreshSettings()  // picks up a change in System Settings for the next drag
       guard !bubbles.isEmpty else { return }
       panel.show(bubbles: bubbles, around: cursor)
@@ -50,8 +51,21 @@ final class AppController {
 
   private func handle(_ plan: DropPlan) {
     switch plan {
-    case .nothing, .zip, .copyPaths:  // zip and 复制路径 are wired in the next commit
+    case .nothing:
       return
+    case .zip(let items):
+      runBusy {
+        do {
+          _ = try await Task.detached { try Zipper.zip(items, to: zipDestination(for: items, isTaken: fileExists)) }.value
+        } catch {
+          self.notifier.failures("压缩失败", [FileFailure(url: items[0], reason: error.localizedDescription)])
+        }
+      }
+    case .copyPaths(let urls):
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(copyPathsText(urls), forType: .string)
+      lastOwnWrite = NSPasteboard.general.changeCount
+      notifier.copiedPaths(urls)
     case .recognizeText(let inputs):
       let converter = self.converter
       clipboardJob(inputs, working: "正在识别文字…", failedTitle: "识别文字失败") {
