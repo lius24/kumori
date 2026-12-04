@@ -10,6 +10,12 @@ final class AppController {
   private let notifier = Notifier()
   private let converter = ImageConverter()
   private let airdrop = AirDropSender()
+  private let webStore = WebImageStore()
+  private let promiseQueue: OperationQueue = {
+    let q = OperationQueue()
+    q.qualityOfService = .userInitiated
+    return q
+  }()
   /// A finished 识别文字 / 复制为图片 result held back because the user copied something else meanwhile; written when
   /// they press 复制 on its notification. Only the latest is kept.
   private var pendingCopy: (id: String, write: () throws -> Void)?
@@ -24,8 +30,8 @@ final class AppController {
   func start() {
     watcher.isPaused = { [unowned self] in status.isPaused }
     status.webpAvailable = { [unowned self] in converter.webpAvailable }
-    watcher.onTrigger = { [unowned self] cursor, urls in
-      let bubbles = ringBubbles(urls: urls, webpAvailable: converter.webpAvailable,
+    watcher.onTrigger = { [unowned self] cursor, content in
+      let bubbles = ringBubbles(content, webpAvailable: converter.webpAvailable,
                                 airdropAvailable: AirDropSender.isAvailable,
                                 trashAvailable: notifier.canShowAlerts, disabled: status.disabledBubbles)
       notifier.refreshSettings()  // picks up a change in System Settings for the next drag
@@ -33,7 +39,9 @@ final class AppController {
       panel.show(bubbles: bubbles, around: cursor)
     }
     watcher.onMouseUp = { [unowned self] in panel.handleMouseUp() }
-    panel.onDrop = { [unowned self] bubble, urls in handle(dropPlan(bubble: bubble, urls: urls)) }
+    panel.onDrop = { [unowned self] bubble, items in
+      resolve(items) { [unowned self] urls in handle(dropPlan(bubble: bubble, urls: urls)) }
+    }
     watcher.start()
     notifier.onPutBack = { [unowned self] items in putBack(items) }
     notifier.onCopy = { [unowned self] id in
@@ -138,6 +146,42 @@ final class AppController {
     }
   }
 
+  /// Turns a drop into files. A browser image is asked for right away (this runs inside the drop) and written into a
+  /// fresh folder of Orbit's; if the browser hasn't delivered within 15 s, or can't, the image data that came with
+  /// the drag is written instead. `then` runs once, on the main actor.
+  private func resolve(_ items: DroppedItems, then: @escaping @MainActor ([URL]) -> Void) {
+    guard case .promised(let receiver, let fallback) = items else {
+      if case .files(let urls) = items { then(urls) }
+      return
+    }
+    let store = webStore
+    store.removeOld()
+    let failed: @MainActor (String) -> Void = { [unowned self] reason in
+      notifier.failures("没能拿到网页图片", [FileFailure(url: URL(filePath: "/网页图片"), reason: reason)])
+    }
+    let folder: URL
+    do { folder = try store.makeDropFolder() } catch { failed(error.localizedDescription); return }
+    let once = Once()
+    let finish: @MainActor (URL?, String) -> Void = { url, reason in
+      guard once.claim() else { return }
+      if let url { then([url]); return }
+      if let (data, format) = fallback, let written = try? store.writeFallback(data, format: format, in: folder) {
+        then([written])
+      } else {
+        failed(reason)
+      }
+    }
+    guard let receiver else { finish(nil, "浏览器没有提供图片文件"); return }
+    receiver.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: promiseQueue) { url, error in
+      let reason = error?.localizedDescription ?? ""
+      Task { @MainActor in finish(error == nil ? url : nil, reason) }
+    }
+    Task { @MainActor in
+      try? await Task.sleep(for: .seconds(15))
+      finish(nil, "浏览器 15 秒内没有交出图片")
+    }
+  }
+
   /// Silent when everything is back under its own name; says so when a name had to change or it failed.
   private func putBack(_ items: [TrashedItem]) {
     var renamed: [(original: URL, restored: URL)] = [], failed: [FileFailure] = []
@@ -210,5 +254,15 @@ final class AppController {
       await work()
       status.setBusy(false)
     }
+  }
+}
+
+/// Lets only the first of several racing callbacks through.
+@MainActor
+private final class Once {
+  private var used = false
+  func claim() -> Bool {
+    defer { used = true }
+    return !used
   }
 }
