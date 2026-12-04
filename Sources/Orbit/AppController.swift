@@ -11,11 +11,6 @@ final class AppController {
   private let converter = ImageConverter()
   private let airdrop = AirDropSender()
   private let webStore = WebImageStore()
-  private let promiseQueue: OperationQueue = {
-    let q = OperationQueue()
-    q.qualityOfService = .userInitiated
-    return q
-  }()
   /// A finished 识别文字 / 复制为图片 result held back because the user copied something else meanwhile; written when
   /// they press 复制 on its notification. Only the latest is kept.
   private var pendingCopy: (id: String, write: () throws -> Void)?
@@ -172,9 +167,11 @@ final class AppController {
       }
     }
     guard let receiver else { finish(nil, "浏览器没有提供图片文件"); return }
-    receiver.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: promiseQueue) { url, error in
-      let reason = error?.localizedDescription ?? ""
-      Task { @MainActor in finish(error == nil ? url : nil, reason) }
+    // The reader runs on the queue given here. It must be the main queue: this closure is written inside a
+    // main-actor method, so Swift 6 checks at run time that it runs on the main thread (a background queue crashed).
+    // The browser writes the file before calling it, so nothing slow happens here.
+    receiver.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: .main) { url, error in
+      MainActor.assumeIsolated { finish(error == nil ? url : nil, error?.localizedDescription ?? "") }
     }
     Task { @MainActor in
       try? await Task.sleep(for: .seconds(15))

@@ -197,7 +197,27 @@ final class RingView: NSView {
     return CGVector(dx: p.x - center.x, dy: p.y - center.y)
   }
 
-  override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+  override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+    shrinkDragImage(sender)
+    return draggingUpdated(sender)
+  }
+
+  /// A browser's drag image is the picture at its size on the page and can hide the whole ring. Over the ring, a
+  /// large drag image becomes a 64 pt thumbnail centred on the pointer (drawn from the image data on the drag).
+  private func shrinkDragImage(_ sender: NSDraggingInfo) {
+    let pointer = convert(sender.draggingLocation, from: nil)
+    sender.enumerateDraggingItems(options: [], for: self, classes: [NSPasteboardItem.self], searchOptions: [:]) { item, _, _ in
+      let frame = item.draggingFrame
+      let longest = max(frame.width, frame.height)
+      guard longest > 96, let pbItem = item.item as? NSPasteboardItem,
+            let data = [NSPasteboard.PasteboardType.png, Self.jpeg, .tiff].lazy.compactMap({ pbItem.data(forType: $0) }).first,
+            let image = NSImage(data: data) else { return }
+      let side = 64 / longest
+      let size = NSSize(width: frame.width * side, height: frame.height * side)
+      item.setDraggingFrame(NSRect(x: pointer.x - size.width / 2, y: pointer.y - size.height / 2,
+                                   width: size.width, height: size.height), contents: image)
+    }
+  }
 
   override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
     update(pointerOffset: offset(sender))
