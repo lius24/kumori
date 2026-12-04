@@ -57,6 +57,8 @@ final class BubbleView: NSView {
     case .trash: NSImage(named: NSImage.trashEmptyName)
     case .recognizeText: NSImage(systemSymbolName: "text.viewfinder", accessibilityDescription: bubble.title)
     case .copyImage: NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: bubble.title)
+    case .zip: NSImage(systemSymbolName: "archivebox", accessibilityDescription: bubble.title)
+    case .copyPath: NSImage(systemSymbolName: "link", accessibilityDescription: bubble.title)
     case .convert: nil
     }
   }

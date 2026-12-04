@@ -8,24 +8,49 @@ private let photos = URL(filePath: "/u/Pictures/Photos Library.photoslibrary/r/x
 
 @Test func bubblesForOneHEIC() {
   #expect(ringBubbles(urls: [heic], webpAvailable: true, airdropAvailable: true)
-    == [.convert(.jpg), .convert(.png), .convert(.webp), .convert(.pdf), .recognizeText, .copyImage, .trash, .airdrop])
+    == [.convert(.jpg), .convert(.png), .convert(.pdf), .recognizeText, .copyImage, .zip, .trash, .airdrop])
+}
+
+@Test func bubblesForOneJPG() {
+  #expect(ringBubbles(urls: [jpg], webpAvailable: true, airdropAvailable: true)
+    == [.convert(.png), .convert(.pdf), .recognizeText, .copyImage, .zip, .copyPath, .trash, .airdrop])
 }
 
 @Test func bubblesForOtherInputs() {
-  #expect(ringBubbles(urls: [docx], webpAvailable: true, airdropAvailable: true) == [.convert(.pdf), .trash, .airdrop])
-  #expect(ringBubbles(urls: [zip], webpAvailable: true, airdropAvailable: true) == [.trash, .airdrop])
+  #expect(ringBubbles(urls: [docx], webpAvailable: true, airdropAvailable: true) == [.convert(.pdf), .zip, .copyPath, .trash, .airdrop])
+  #expect(ringBubbles(urls: [zip], webpAvailable: true, airdropAvailable: true) == [.zip, .copyPath, .trash, .airdrop])
   #expect(ringBubbles(urls: [URL(filePath: "/x/s.pdf")], webpAvailable: true, airdropAvailable: true)
-    == [.recognizeText, .trash, .airdrop])
+    == [.recognizeText, .zip, .copyPath, .trash, .airdrop])
   #expect(ringBubbles(urls: [photos], webpAvailable: true, airdropAvailable: true)
     == [.convert(.png), .convert(.heic), .convert(.webp), .convert(.pdf), .recognizeText, .copyImage, .airdrop])
+  #expect(ringBubbles(urls: [URL(filePath: "/var/folders/xb/T/Shot.png")], webpAvailable: true, airdropAvailable: true)
+    == [.convert(.jpg), .convert(.heic), .convert(.webp), .convert(.pdf), .recognizeText, .copyImage, .airdrop])
   #expect(ringBubbles(urls: [], webpAvailable: true, airdropAvailable: true) == [])
 }
 
-@Test func capAtEightDropsHEICFirst() {
-  let b = ringBubbles(urls: [heic, jpg], webpAvailable: true, airdropAvailable: true)
-  #expect(b.count == 8)
-  #expect(!b.contains(.convert(.heic)))
-  #expect(b.contains(.convert(.webp)))
+@Test func webImageBubbles() {
+  #expect(ringBubbles(.webImage(.jpg), webpAvailable: true, airdropAvailable: true)
+    == [.convert(.png), .convert(.heic), .convert(.webp), .convert(.pdf), .recognizeText, .copyImage, .airdrop])
+}
+
+@Test func capAtEightDropsInOrder() {
+  #expect(ringBubbles(urls: [heic, jpg], webpAvailable: true, airdropAvailable: true)
+    == [.convert(.jpg), .convert(.png), .convert(.pdf), .recognizeText, .copyImage, .zip, .trash, .airdrop])
+}
+
+@Test func disabledBubblesAreHidden() {
+  #expect(ringBubbles(urls: [docx], webpAvailable: true, airdropAvailable: true, disabled: [.trash, .pdf])
+    == [.zip, .copyPath, .airdrop])
+  #expect(ringBubbles(urls: [jpg], webpAvailable: true, airdropAvailable: true, disabled: [.heic, .webp]).contains(.copyPath))
+}
+
+@Test func onlyTrashLeftShowsNothing() {
+  #expect(ringBubbles(urls: [zip], webpAvailable: true, airdropAvailable: true, disabled: [.zip, .copyPath, .airdrop]) == [])
+}
+
+@Test func overflowHintText() {
+  #expect(overflowHint(disabled: [], webpAvailable: true) == "拖图片时会有气泡放不下，先藏：转 HEIC、转 WebP、复制路径")
+  #expect(overflowHint(disabled: [.heic, .webp, .copyPath], webpAvailable: true) == nil)
 }
 
 @Test func placementPutsAirDropAtBottomAndTrashBesideIt() {
@@ -58,8 +83,9 @@ private let photos = URL(filePath: "/u/Pictures/Photos Library.photoslibrary/r/x
 
 /// 废纸篓 must never be the only bubble: any release away from the centre would trash everything.
 @Test func trashNeverAlone() {
-  #expect(ringBubbles(urls: [zip], webpAvailable: true, airdropAvailable: false).isEmpty)
-  #expect(ringBubbles(urls: [zip], webpAvailable: true, airdropAvailable: true, trashAvailable: false) == [.airdrop])
+  #expect(ringBubbles(urls: [zip], webpAvailable: true, airdropAvailable: false, disabled: [.zip, .copyPath]).isEmpty)
+  #expect(ringBubbles(urls: [zip], webpAvailable: true, airdropAvailable: true, trashAvailable: false)
+    == [.zip, .copyPath, .airdrop])
   #expect(!ringBubbles(urls: [heic], webpAvailable: true, airdropAvailable: true, trashAvailable: false).contains(.trash))
 }
 
