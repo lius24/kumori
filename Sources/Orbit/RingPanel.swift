@@ -1,10 +1,18 @@
 import AppKit
 import OrbitCore
 
+/// What a drop delivered: files, or (from a browser) a promise to write the image somewhere plus the image data
+/// that came with the drag, for when the promise isn't kept.
+enum DroppedItems {
+  case files([URL])
+  case promised(NSFilePromiseReceiver?, fallback: (Data, Format)?)
+}
+
 /// Transparent, non-activating panel that shows the bubbles and receives the drop.
 @MainActor
 final class RingPanel: NSPanel {
-  var onDrop: (Bubble, [URL]) -> Void = { _, _ in }
+  /// Called inside the drop itself: a file promise has to be asked for before the drag session ends.
+  var onDrop: (Bubble, DroppedItems) -> Void = { _, _ in }
   private let ring: RingView
   private let label = NameLabelPanel()
   private var hideGeneration = 0
@@ -20,8 +28,8 @@ final class RingPanel: NSPanel {
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     isReleasedWhenClosed = false
     contentView = ring
-    ring.onDrop = { [unowned self] bubble, urls in
-      onDrop(bubble, urls)
+    ring.onDrop = { [unowned self] bubble, items in
+      onDrop(bubble, items)
     }
     ring.onFinished = { [unowned self] in hide(animated: true) }
     ring.onLabel = { [unowned self] bubble, rect in
@@ -97,7 +105,7 @@ final class RingPanel: NSPanel {
 /// Draws the bubbles, magnifies them Dock-style and selects by direction while a drag is over the panel.
 @MainActor
 final class RingView: NSView {
-  var onDrop: (Bubble, [URL]) -> Void = { _, _ in }
+  var onDrop: (Bubble, DroppedItems) -> Void = { _, _ in }
   var onFinished: () -> Void = {}
   /// The selected bubble's name and where to show it (view coordinates), or nil to hide it.
   var onLabel: (Bubble?, NSRect) -> Void = { _, _ in }
@@ -114,7 +122,10 @@ final class RingView: NSView {
 
   override init(frame: NSRect) {
     super.init(frame: frame)
-    registerForDraggedTypes([.fileURL])
+    // Browser images come as image data and a file promise, without a file URL; without these types the ring
+    // wouldn't even be told such a drag entered.
+    let promised: [NSPasteboard.PasteboardType] = NSFilePromiseReceiver.readableDraggedTypes.map { .init($0) }
+    registerForDraggedTypes([.fileURL, .png, .tiff, Self.jpeg] + promised)
   }
 
   required init?(coder: NSCoder) { fatalError("not used") }
@@ -198,10 +209,27 @@ final class RingView: NSView {
   override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
     // Drop on what is shown as selected — the same hysteresis as while dragging.
     guard let index = tracker.update(pointerOffset: offset(sender)) else { return false }
-    let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-    guard !urls.isEmpty else { return false }
-    onDrop(bubbles[index].bubble, urls)
+    let pb = sender.draggingPasteboard
+    let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    if !urls.isEmpty {
+      onDrop(bubbles[index].bubble, .files(urls))
+      return true
+    }
+    let receiver = (pb.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver])?.first
+    let fallback = Self.imageData(pb)
+    guard receiver != nil || fallback != nil else { return false }
+    onDrop(bubbles[index].bubble, .promised(receiver, fallback: fallback))
     return true
+  }
+
+  private static let jpeg = NSPasteboard.PasteboardType("public.jpeg")
+
+  /// The image data a browser puts on the drag, read now: the pasteboard is gone once the drag ends.
+  private static func imageData(_ pb: NSPasteboard) -> (Data, Format)? {
+    for (type, format) in [(NSPasteboard.PasteboardType.png, Format.png), (jpeg, .jpg), (.tiff, .tiff)] {
+      if let data = pb.data(forType: type) { return (data, format) }
+    }
+    return nil
   }
 
   override func concludeDragOperation(_ sender: NSDraggingInfo?) { onFinished() }
