@@ -48,8 +48,9 @@ final class StatusMenu: NSObject {
   }
 
   private func refreshIcon() {
-    let name = busyCount > 0 ? "circle.dotted.circle" : (isPaused ? "pause.circle" : "smallcircle.filled.circle")
-    let image = NSImage(systemSymbolName: name, accessibilityDescription: "Orbit")
+    let image = isPaused && busyCount == 0
+      ? NSImage(systemSymbolName: "pause.circle", accessibilityDescription: "Orbit 已暂停")
+      : MenuBarGlyph.image(busy: busyCount > 0)
     image?.isTemplate = true
     item?.button?.image = image
     item?.button?.toolTip = busyCount > 0 ? "Orbit：正在转换…" : "Orbit"
