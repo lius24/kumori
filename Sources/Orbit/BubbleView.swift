@@ -3,7 +3,7 @@ import OrbitCore
 
 /// One glass bubble. Conversions show the format name; actions show an icon. The full name ("PNG · 无损", "识别文字")
 /// is the tab next to the selected bubble (`NameLabelPanel`), clear of the file image that covers the bubble.
-/// Selected = Dark Lava fill (red for 废纸篓), white text.
+/// Selected = coral clay (珊瑚陶) fill (red for 废纸篓), white text.
 @MainActor
 final class BubbleView: NSView {
   let bubble: Bubble

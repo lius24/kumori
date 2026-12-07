@@ -2,7 +2,7 @@ import AppKit
 import OrbitCore
 
 /// The selected bubble's name, as a tab hanging off the bubble's outer shoulder (see `RingGeometry.labelFrame`) — the
-/// file image being dragged covers the bubble's own text. A capsule in the bubble's selected colour (Dark Lava, red
+/// file image being dragged covers the bubble's own text. A capsule in the bubble's selected colour (coral clay 珊瑚陶, red
 /// for 废纸篓). Lives in its own window that ignores the mouse, so it never takes the drag and the ring's drop area
 /// doesn't grow to fit it.
 @MainActor
