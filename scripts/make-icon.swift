@@ -1,7 +1,7 @@
 // Draws Orbit's app icon and writes an .iconset folder.
 // Usage: swift scripts/make-icon.swift <output.iconset>
-// Motif: the ring as it looks in use — five cream bubbles around a small centre, the upper-right one magnified
-// Dock-style — on a Dark Lava (#47423A) squircle. Five bubbles, not more, so it still reads at 16–32 px.
+// Motif (user's pick, 2026-12-07): a white ring with one dot breaking out at the upper right, on an apricot squircle
+// (#F2B08A → #E08A5E). Kept to two shapes so it still reads at 16 px.
 import AppKit
 
 let out = URL(filePath: CommandLine.arguments[1])
@@ -29,50 +29,38 @@ func squircle(_ r: CGRect) -> CGPath {
   return p
 }
 
-/// A bubble: soft drop shadow, vertical body gradient, specular sheen, thin rim light.
-func bubble(_ ctx: CGContext, _ c: CGPoint, _ r: CGFloat, top: UInt32, bottom: UInt32) {
-  let rect = CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)
-  ctx.saveGState()
-  ctx.setShadow(offset: CGSize(width: 0, height: -r * 0.14), blur: r * 0.42, color: hex(0x000000, 0.34))
-  ctx.setFillColor(hex(bottom)); ctx.fillEllipse(in: rect)
-  ctx.restoreGState()
-  ctx.saveGState(); ctx.addEllipse(in: rect); ctx.clip()
-  ctx.drawLinearGradient(gradient([hex(top), hex(bottom)]), start: CGPoint(x: c.x, y: c.y + r), end: CGPoint(x: c.x, y: c.y - r), options: [])
-  let s = CGPoint(x: c.x - r * 0.28, y: c.y + r * 0.42)
-  ctx.drawRadialGradient(gradient([hex(0xFFFFFF, 0.6), hex(0xFFFFFF, 0)]), startCenter: s, startRadius: 0, endCenter: s,
-                         endRadius: r * 0.78, options: [])
-  ctx.restoreGState()
-  ctx.setStrokeColor(hex(0xFFFFFF, 0.5)); ctx.setLineWidth(max(1, r * 0.04))
-  ctx.strokeEllipse(in: rect.insetBy(dx: r * 0.03, dy: r * 0.03))
+let body = CGRect(x: 100, y: 100, width: 824, height: 824)
+
+/// The apricot background, top (#F2B08A) to bottom (#E08A5E), with a faint glow near the top.
+func fillBackground(_ ctx: CGContext) {
+  ctx.drawLinearGradient(gradient([hex(0xF2B08A), hex(0xE08A5E)]), start: CGPoint(x: 512, y: body.maxY),
+                         end: CGPoint(x: 512, y: body.minY), options: [])
+  let g = CGPoint(x: 400, y: 800)
+  ctx.drawRadialGradient(gradient([hex(0xFFFFFF, 0.14), hex(0xFFFFFF, 0)]), startCenter: g, startRadius: 0, endCenter: g,
+                         endRadius: 520, options: [])
 }
 
 func drawIcon(_ ctx: CGContext) {
-  let body = CGRect(x: 100, y: 100, width: 824, height: 824), shape = squircle(body)
+  let shape = squircle(body)
   ctx.saveGState()
-  ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 30, color: hex(0x000000, 0.30))
-  ctx.addPath(shape); ctx.setFillColor(hex(0x332F29)); ctx.fillPath()
+  ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 30, color: hex(0x000000, 0.25))
+  ctx.addPath(shape); ctx.setFillColor(hex(0xE08A5E)); ctx.fillPath()
   ctx.restoreGState()
 
   ctx.saveGState(); ctx.addPath(shape); ctx.clip()
-  ctx.drawLinearGradient(gradient([hex(0x5C564C), hex(0x332F29)]), start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 100), options: [])
-  let g = CGPoint(x: 380, y: 760)
-  ctx.drawRadialGradient(gradient([hex(0xFFF1DC, 0.10), hex(0xFFF1DC, 0)]), startCenter: g, startRadius: 0, endCenter: g,
-                         endRadius: 560, options: [])
+  fillBackground(ctx)
 
-  // Five bubbles, Dock-style magnification towards 18° (upper right); the magnified one is pushed outward.
-  let c = CGPoint(x: 500, y: 500), ringR: CGFloat = 228, base: CGFloat = 64, peak: CGFloat = 128, focus = 18.0
-  var items: [(CGPoint, CGFloat, Bool)] = []
-  for i in 0..<5 {
-    let a = 90 - Double(i) * 72
-    let d = abs(remainder(a - focus, 360)) / 72
-    let r = base + (peak - base) * CGFloat(max(0, 1 - d / 1.5))
-    let rad = a * .pi / 180, push = (r - base) * 0.55
-    items.append((CGPoint(x: c.x + (ringR + push) * cos(rad), y: c.y + (ringR + push) * sin(rad)), r, d < 0.01))
-  }
-  for (p, r, chosen) in items.sorted(by: { $0.1 < $1.1 }) {
-    chosen ? bubble(ctx, p, r, top: 0xFBF7F0, bottom: 0xE2D8C7) : bubble(ctx, p, r, top: 0xE9E2D6, bottom: 0xC9BEAD)
-  }
-  bubble(ctx, c, 46, top: 0xD9CDB9, bottom: 0xB5A893)
+  // The ring.
+  ctx.setStrokeColor(hex(0xFFFFFF, 0.92)); ctx.setLineWidth(64)
+  ctx.strokeEllipse(in: CGRect(x: 312, y: 312, width: 400, height: 400))
+
+  // The gap around the dot: repaint the background inside a slightly larger circle, then the dot.
+  let dot = CGPoint(x: 716, y: 716)
+  ctx.saveGState()
+  ctx.addEllipse(in: CGRect(x: dot.x - 128, y: dot.y - 128, width: 256, height: 256)); ctx.clip()
+  fillBackground(ctx)
+  ctx.restoreGState()
+  ctx.setFillColor(hex(0xFFFFFF)); ctx.fillEllipse(in: CGRect(x: dot.x - 96, y: dot.y - 96, width: 192, height: 192))
   ctx.restoreGState()
 
   ctx.addPath(squircle(body.insetBy(dx: 1.5, dy: 1.5)))
