@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-  name: "Orbit",
+  name: "Kumori",
   platforms: [.macOS("26.0")],
-  products: [.library(name: "OrbitCore", targets: ["OrbitCore"])],
+  products: [.library(name: "KumoriCore", targets: ["KumoriCore"])],
   targets: [
-    .target(name: "OrbitCore"),
-    .executableTarget(name: "Orbit", dependencies: ["OrbitCore"]),
-    .testTarget(name: "OrbitCoreTests", dependencies: ["OrbitCore"]),
+    .target(name: "KumoriCore"),
+    .executableTarget(name: "Kumori", dependencies: ["KumoriCore"]),
+    .testTarget(name: "KumoriCoreTests", dependencies: ["KumoriCore"]),
   ]
 )

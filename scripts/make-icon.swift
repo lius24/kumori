@@ -1,4 +1,4 @@
-// Draws Orbit's app icon and writes an .iconset folder.
+// Draws Kumori's app icon and writes an .iconset folder.
 // Usage: swift scripts/make-icon.swift <output.iconset>
 // Motif (user's pick, 2026-12-07): a white ring with one dot breaking out at the upper right, on an apricot squircle
 // (#F2B08A → #E08A5E). Kept to two shapes so it still reads at 16 px.
