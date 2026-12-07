@@ -44,7 +44,8 @@ final class NameLabelPanel: NSPanel {
     ])
     if let sub = bubble.subtitle {
       s.append(NSAttributedString(string: " · \(sub)", attributes: [
-        .font: NSFont.systemFont(ofSize: 11, weight: .regular), .foregroundColor: NSColor.white.withAlphaComponent(0.8),
+        // Full white, medium: on coral clay (#D7785A) 0.8-alpha regular text fell to about 2.5:1.
+        .font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor.white,
         .paragraphStyle: paragraph,
       ]))
     }
