@@ -1,25 +1,25 @@
 #!/bin/zsh
-# Builds dist/Orbit.app. Signs with "Orbit Local Signing" if present (see make-signing-cert.sh), else ad-hoc.
+# Builds dist/Kumori.app. Signs with "Orbit Local Signing" if present (see make-signing-cert.sh), else ad-hoc.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
-APP=dist/Orbit.app
+APP=dist/Kumori.app
 
-if [[ ! -f Packaging/Orbit.icns ]]; then
+if [[ ! -f Packaging/Kumori.icns ]]; then
   TMP=$(mktemp -d)
-  swift scripts/make-icon.swift "$TMP/Orbit.iconset"
-  iconutil -c icns "$TMP/Orbit.iconset" -o Packaging/Orbit.icns
+  swift scripts/make-icon.swift "$TMP/Kumori.iconset"
+  iconutil -c icns "$TMP/Kumori.iconset" -o Packaging/Kumori.icns
   rm -rf "$TMP"
 fi
 
-swift build -c release --product Orbit
-BIN="$(swift build -c release --show-bin-path)/Orbit"
+swift build -c release --product Kumori
+BIN="$(swift build -c release --show-bin-path)/Kumori"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/Orbit"
+cp "$BIN" "$APP/Contents/MacOS/Kumori"
 cp Packaging/Info.plist "$APP/Contents/Info.plist"
-cp Packaging/Orbit.icns "$APP/Contents/Resources/Orbit.icns"
+cp Packaging/Kumori.icns "$APP/Contents/Resources/Kumori.icns"
 
 HASH=$(security find-certificate -c "Orbit Local Signing" -Z 2>/dev/null | awk '/SHA-1 hash:/ {print $3; exit}' || true)
 if [[ -n "${HASH:-}" ]]; then

@@ -2,18 +2,18 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>local.orbit.app</string>
-  <key>CFBundleName</key><string>Orbit</string>
-  <key>CFBundleDisplayName</key><string>Orbit</string>
-  <key>CFBundleExecutable</key><string>Orbit</string>
-  <key>CFBundleIconFile</key><string>Orbit</string>
+  <key>CFBundleIdentifier</key><string>local.kumori.app</string>
+  <key>CFBundleName</key><string>Kumori</string>
+  <key>CFBundleDisplayName</key><string>Kumori</string>
+  <key>CFBundleExecutable</key><string>Kumori</string>
+  <key>CFBundleIconFile</key><string>Kumori</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
   <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
-  <key>NSAppleEventsUsageDescription</key><string>Orbit 需要控制 Microsoft Word，把 Word 文档导出为 PDF。</string>
+  <key>NSAppleEventsUsageDescription</key><string>Kumori 需要控制 Microsoft Word，把 Word 文档导出为 PDF。</string>
   <key>NSHumanReadableCopyright</key><string>个人自用工具，本地处理，不上传。</string>
 </dict>
 </plist>

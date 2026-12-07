@@ -1,4 +1,6 @@
-# Orbit
+# Kumori
+
+（2026-12-07 以前叫 Orbit。名字取自日文「曇り」，阴天。）
 
 macOS 菜单栏小工具：在 Finder 里拖文件（或从浏览器拖图片）时按一下 **Shift**，光标旁边弹出一圈气泡，往某个气泡的方向松手：转格式、识别文字、复制图片、压缩、复制路径、AirDrop 或移到废纸篓。全部在本机处理，不联网。个人自用，未签名、未公证。
 
@@ -26,39 +28,39 @@ macOS 菜单栏小工具：在 Finder 里拖文件（或从浏览器拖图片）
 - 结果不在原文件旁边时（剪贴板、"下载"、废纸篓）会发通知告诉你去哪了。
 - **从 Safari / Chrome 拖图片**也会弹环：可以转格式、转 PDF、识别文字、复制为图片、AirDrop，结果存到"下载"。截图后右下角的小缩略图也一样。
 - 环上最多 8 个气泡。菜单栏图标 → **气泡** 里可以取消勾选不用的；拖图片时放不下，会按 HEIC 转换 → WebP 转换 → 复制路径 → zip 的顺序先藏，菜单最下面有提示。
-- 菜单栏图标还可以暂停 Orbit、设置登录时启动。
+- 菜单栏图标还可以暂停 Kumori、设置登录时启动。
 
 ## 需要
 
 - macOS 26 以上，Apple Silicon，Xcode 27（或对应的命令行工具）。
 - WebP 输出需要 `cwebp`：`brew install webp`。没有就不显示 WebP 气泡。
-- docx 转 PDF 推荐装 Microsoft Word；第一次会弹"允许 Orbit 控制 Microsoft Word"。
+- docx 转 PDF 推荐装 Microsoft Word；第一次会弹"允许 Kumori 控制 Microsoft Word"。
 - **不需要**辅助功能、输入监控等权限。
 
 ## 编译和安装
 
 ```sh
 scripts/make-signing-cert.sh   # 只需一次：在登录钥匙串建 "Orbit Local Signing" 自签名证书，
-                               # 让系统授权在重新编译后仍然有效
-scripts/build-app.sh           # 生成 dist/Orbit.app
-scripts/install.sh             # 装到 ~/Applications/Orbit.app 并启动
+                               # 让系统授权在重新编译后仍然有效；证书名沿用改名前的 Orbit
+scripts/build-app.sh           # 生成 dist/Kumori.app
+scripts/install.sh             # 装到 ~/Applications/Kumori.app 并启动
 swift test                     # 跑单元测试
 ```
 
 ## 已知限制
 
-- 从"照片"app 拖出来的照片、截图缩略图、网页图片可以转换（结果存到"下载"），但不会显示废纸篓、zip、复制路径——它们没有真正的原位置，Orbit 也从不动照片图库。
+- 从"照片"app 拖出来的照片、截图缩略图、网页图片可以转换（结果存到"下载"），但不会显示废纸篓、zip、复制路径——它们没有真正的原位置，Kumori 也从不动照片图库。
 - 网页图片一次只拖一张。
-- Finder 的 Cmd+Z 撤销不了 Orbit 的操作；移到废纸篓的用通知里的"放回"。
+- Finder 的 Cmd+Z 撤销不了 Kumori 的操作；移到废纸篓的用通知里的"放回"。
 - 没有 Esc 取消（需要辅助功能权限，为了零权限没做）。
 - 视频、音频、PDF 压缩不在第一版范围内。
 
 ## 目录
 
 ```
-Sources/OrbitCore   纯逻辑和转换器（格式判定、方向判定、命名、ImageIO、PDF、Word、合并模型）——有单元测试
-Sources/Orbit       菜单栏 app（拖拽监听、气泡面板、合并窗口）
-Tests/OrbitCoreTests
+Sources/KumoriCore   纯逻辑和转换器（格式判定、方向判定、命名、ImageIO、PDF、Word、合并模型）——有单元测试
+Sources/Kumori       菜单栏 app（拖拽监听、气泡面板、合并窗口）
+Tests/KumoriCoreTests
 Packaging/          Info.plist、图标
 scripts/            打包、签名、安装、画图标
 docs/               设计文档、实现计划、实验结论
