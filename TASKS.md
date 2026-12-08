@@ -89,15 +89,16 @@
 - [x] 手动验收（用户 2026-12-07 看过）：拖文件看 zip、复制路径两个新图标；选中时图标变白；名字标签小字看得清
 - 审阅记下的小问题（没改）：忙碌虚线有一段长、暂停符号会跳、16px 缝看不出、环比点略偏米色、合并窗口浅色下页码偏淡、文档/README 小事 3 条
 
-## 改名 Kumori（2026-12-07，分支 `rename-kumori`）
+## 改名 Kumori（2026-12-07，已合并 main）
 
 - [x] 名字：用户定 Kumori（日文「曇り」）。查过撞名：没有同名 Mac 文件工具；`kumori.app` 已被注册，`kumoriapp.com` 没被注册
 - [x] 代码、模块、目录、菜单文字、日志（`~/Library/Logs/Kumori.log`）、临时文件夹名、测试全部改成 Kumori；Bundle ID `local.orbit.app` → `local.kumori.app`
 - [x] 签名证书名沿用 "Orbit Local Signing"（在钥匙串里，改名要新建证书，不值得）
 - [x] `install.sh` 装 Kumori 前先退出还在跑的旧 Orbit（两个都开会同时响应 Shift 拖拽）；旧的 `~/Applications/Orbit.app` 不自动删
 - [x] 旧设计文档、计划保留 Orbit 原名（是当时的记录）
-- [ ] 手动验收：
-  - [ ] 菜单栏只有一个图标；菜单文字是"暂停 / 关于 / 退出 Kumori"；"关于"里名字和图标对
-  - [ ] 第一次发通知、第一次 docx 转 PDF 会重新问权限（新 Bundle ID，系统当新 app）——点允许
-  - [ ] 如果之前开了"登录时启动"：在 Kumori 菜单里重新打开
-- [ ] 待用户决定：删 `~/Applications/Orbit.app`；GitHub 仓库 `lius24/orbit` 改名
+- [x] 手动验收（用户 2026-12-07 看过）：
+  - [x] 菜单栏只有一个图标；菜单文字是"暂停 / 关于 / 退出 Kumori"；"关于"里名字和图标对
+  - [x] 第一次发通知、第一次 docx 转 PDF 会重新问权限（新 Bundle ID，系统当新 app）——点允许
+  - [x] 如果之前开了"登录时启动"：在 Kumori 菜单里重新打开
+- [x] 旧的 `~/Applications/Orbit.app` 已按用户要求移到废纸篓
+- [ ] 待用户决定：GitHub 仓库 `lius24/orbit` 改名
