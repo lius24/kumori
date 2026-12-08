@@ -101,4 +101,4 @@
   - [x] 第一次发通知、第一次 docx 转 PDF 会重新问权限（新 Bundle ID，系统当新 app）——点允许
   - [x] 如果之前开了"登录时启动"：在 Kumori 菜单里重新打开
 - [x] 旧的 `~/Applications/Orbit.app` 已按用户要求移到废纸篓
-- [ ] 待用户决定：GitHub 仓库 `lius24/orbit` 改名
+- [x] GitHub 仓库改名 `lius24/orbit` → `lius24/kumori`（旧地址自动跳转），已推送
