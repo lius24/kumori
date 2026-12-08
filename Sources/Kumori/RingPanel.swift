@@ -147,6 +147,18 @@ final class RingView: NSView {
     bubbles.forEach(addSubview)
     update(pointerOffset: nil)
     layoutSubtreeIfNeeded()
+    needsDisplay = true
+  }
+
+  /// The window server sends a drag through a borderless window's fully transparent pixels to whatever is below.
+  /// Without this disc the ring only noticed a drag once the pointer touched a bubble, so a large drag image (a
+  /// photo out of Photos) hid the ring until then, and crossing the gaps between bubbles dropped the selection.
+  /// 1% is invisible but not transparent, so the whole ring — out to `outerReach` — receives the drag; beyond it
+  /// stays see-through, as "outside the ring" should.
+  override func draw(_ dirtyRect: NSRect) {
+    let r = RingGeometry.outerReach(count: bubbles.count)
+    NSColor(white: 0.5, alpha: 0.01).setFill()
+    NSBezierPath(ovalIn: NSRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)).fill()
   }
 
   func animateIn() {
