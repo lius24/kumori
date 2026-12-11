@@ -20,8 +20,8 @@ A macOS menu-bar tool. While dragging a file in Finder (or an image out of a bro
 | Copy as Image | Images | Puts the image itself on the clipboard, ready to paste into a chat (unreadable files are skipped; your own copy in the meantime isn't overwritten either) |
 | Compress to Zip | Any files or folders | Makes a zip next to them, like Finder's Compress: `name.zip` for one item, `Archive.zip` for several |
 | Copy Path | Any files or folders | Puts the full path on the clipboard, one per line |
-| AirDrop | Any files or folders | Opens the system AirDrop sheet (always straight below); returns to your app afterwards |
-| Move to Trash | Any files or folders | Moves to the Trash; the notification has a **Put Back** button. It sits counter-clockwise next to AirDrop and only selects when you aim at it and drag right up to it (it turns red). No button if notifications are off |
+| AirDrop | Any files or folders | Its bubble always sits straight down. Opens the system AirDrop sheet; returns to your app afterwards |
+| Move to Trash | Any files or folders | Moves to the Trash; the notification has a **Put Back** button. It sits counter-clockwise next to AirDrop and only selects when you aim at it and drag right up to it (it turns red). Hidden when notifications are off, since Put Back would be unreachable |
 
 - Output goes next to the original. Taken names get " 2", " 3": **nothing is ever overwritten**.
 - Only a Shift press **after** the drag starts counts: Shift-clicking files to select them and then dragging doesn't open the ring.
@@ -30,8 +30,8 @@ A macOS menu-bar tool. While dragging a file in Finder (or an image out of a bro
 - When the result isn't next to the original (clipboard, Downloads, Trash), a notification says where it went.
 - **Images dragged out of Safari or Chrome** open the ring too: convert, make a PDF, copy text, copy as image, AirDrop; results go to Downloads. The screenshot thumbnail in the corner of the screen works the same way.
 - At most 8 bubbles. Untick the ones you don't use under menu-bar icon → **Bubbles**. When an image drag has too many, Convert to HEIC → Convert to WebP → Copy Path → Compress to Zip hide first; the menu says so at the bottom.
-- The menu-bar icon also pauses Kumori and turns on Open at Login.
-- English and Chinese: pick **System Default**, **简体中文** or **English** under menu-bar icon → **Language**; Kumori relaunches to apply it. System Default uses whichever of Chinese or English comes first in your Mac's language list, and English if neither is there.
+- The menu-bar icon also pauses Kumori and toggles Open at Login.
+- English and Chinese: pick **System Default**, **简体中文** or **English** under menu-bar icon → **Language**; Kumori relaunches to apply it (after any conversion or Combine into PDF window in progress). System Default uses whichever of Chinese or English comes first in your Mac's language list, and English if neither is there.
 
 ## Requirements
 

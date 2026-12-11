@@ -16,7 +16,7 @@ public enum ConversionError: Error, Equatable, Sendable {
 extension ConversionError: LocalizedError {
   public var errorDescription: String? {
     switch self {
-    case .unreadable: L("文件读不出来，可能已损坏或格式不受支持", "Couldn't read the file. It may be damaged or in an unsupported format.")
+    case .unreadable: L("文件读不出来，可能已损坏或格式不受支持", "Couldn't read the file; it may be damaged or in an unsupported format")
     case .writeFailed: L("写入输出文件失败", "Couldn't write the output file")
     case .toolMissing(let tool): L("找不到 \(tool)", "\(tool) not found")
     case .toolFailed(let tool, let code, let msg): L("\(tool) 出错（\(code)）：\(msg)", "\(tool) failed (\(code)): \(msg)")

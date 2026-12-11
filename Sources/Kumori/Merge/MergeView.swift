@@ -2,7 +2,7 @@ import KumoriCore
 import PDFKit
 import SwiftUI
 
-/// L("合并为 PDF", "Combine into PDF"): Preview-style sidebar of page thumbnails (drag to reorder) + large preview of the selected page.
+/// 合并为 PDF: Preview-style sidebar of page thumbnails (drag to reorder) + large preview of the selected page.
 struct MergeView: View {
   @Bindable var document: MergeDocument
   let onExport: () -> Void

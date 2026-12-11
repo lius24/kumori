@@ -22,7 +22,7 @@ import Testing
 
   @Test func overflowHint() {
     #expect(KumoriCore.overflowHint(disabled: [], webpAvailable: true)
-      == "Hidden first when dragging an image: Convert to HEIC, Convert to WebP, Copy Path")
+      == "Too many bubbles for an image drag; these hide first: Convert to HEIC, Convert to WebP, Copy Path")
   }
 
   @Test func mergeTexts() {
@@ -58,7 +58,7 @@ import Testing
 
   @Test func errorTexts() {
     #expect(ConversionError.unreadable(URL(filePath: "/x/a.png")).localizedDescription
-      == "Couldn't read the file. It may be damaged or in an unsupported format.")
+      == "Couldn't read the file; it may be damaged or in an unsupported format")
     #expect(ConversionError.noText.localizedDescription == "No text found")
   }
 }

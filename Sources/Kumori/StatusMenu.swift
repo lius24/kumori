@@ -11,8 +11,13 @@ final class StatusMenu: NSObject {
   private let bubblesMenu = NSMenu()
   private let languageMenu = NSMenu()
   private var busyCount = 0
-  /// A new language was picked while a conversion ran: relaunch once the last one ends.
+  /// A new language was picked while something was in progress: relaunch once nothing is.
   private var relaunchWhenIdle = false
+  /// Work a relaunch would lose that `busyCount` doesn't cover (an open 合并为 PDF window, a web image the
+  /// browser hasn't handed over yet). Set by AppController.
+  var otherWorkInProgress: () -> Bool = { false }
+  /// Last chance before a language relaunch quits (AppController withdraws a held 复制 result).
+  var willRelaunch: () -> Void = {}
   /// Bubbles the user unticked under 气泡; saved in UserDefaults.
   private(set) var disabledBubbles = BubbleSettings.load(.standard)
   /// Whether WebP conversion is possible (cwebp installed) — the overflow hint counts it.
@@ -27,15 +32,20 @@ final class StatusMenu: NSObject {
     self.item = item
     let menu = NSMenu()
     pauseItem.target = self
+    isPaused = RelaunchState.takePaused(from: .standard)
     menu.addItem(pauseItem)
     let bubbles = NSMenuItem(title: L("气泡", "Bubbles"), action: nil, keyEquivalent: "")
     bubbles.submenu = bubblesMenu
     bubblesMenu.delegate = self
     menu.addItem(bubbles)
-    let language = NSMenuItem(title: L("语言", "Language"), action: nil, keyEquivalent: "")
-    language.submenu = languageMenu
-    languageMenu.delegate = self
-    menu.addItem(language)
+    // Only in the installed app: an unbundled `swift run` has no defaults domain of its own to store the choice in
+    // and nothing to reopen.
+    if Bundle.main.bundleIdentifier != nil {
+      let language = NSMenuItem(title: L("语言", "Language"), action: nil, keyEquivalent: "")
+      language.submenu = languageMenu
+      languageMenu.delegate = self
+      menu.addItem(language)
+    }
     loginItem.target = self
     menu.addItem(loginItem)
     menu.addItem(.separator())
@@ -105,34 +115,45 @@ final class StatusMenu: NSObject {
     }
     if relaunchWhenIdle {
       languageMenu.addItem(.separator())
-      let note = NSMenuItem(title: L("转换完成后重启生效", "Applies after the current conversion"), action: nil,
-                            keyEquivalent: "")
+      let note = NSMenuItem(title: L("手头的事完成后重启生效", "Kumori relaunches when the current work finishes"),
+                            action: nil, keyEquivalent: "")
       note.isEnabled = false
       languageMenu.addItem(note)
     }
   }
 
-  /// The texts are read once at launch, so a new language needs a relaunch (about a second).
+  /// The texts are read once at launch, so a new language needs a relaunch (about a second) — only when the
+  /// language shown would actually change. The choice is always saved, so 跟随系统 also clears a language set
+  /// for Kumori in System Settings.
   @objc private func chooseLanguage(_ sender: NSMenuItem) {
     let choice = LanguageChoice.allCases[sender.tag]
-    guard choice != LanguageChoice.load(.standard, domain: languageDomain) else { return }
     choice.save(to: .standard)
-    relaunchWhenIdle = true
+    let system = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?[LanguageChoice.key]
+    relaunchWhenIdle = choice.resolved(systemLanguages: system as? [String] ?? []) != Language.current
     relaunchIfIdle()
   }
 
-  /// Opens a fresh copy a moment after this one quits, so the two never watch drags at the same time.
-  private func relaunchIfIdle() {
-    guard relaunchWhenIdle, busyCount == 0 else { return }
+  /// Opens a fresh copy once this one has exited, so the two never watch drags at the same time. Waits while a
+  /// conversion, a 合并为 PDF window or a web image is still in progress; called again when each of them ends.
+  func relaunchIfIdle() {
+    guard relaunchWhenIdle, busyCount == 0, !otherWorkInProgress() else { return }
     let reopen = Process()
     reopen.executableURL = URL(filePath: "/bin/sh")
-    reopen.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+    reopen.arguments = ["-c", "while /bin/kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; /usr/bin/open \"$0\"",
+                        Bundle.main.bundlePath, String(ProcessInfo.processInfo.processIdentifier)]
     do {
       try reopen.run()
     } catch {
       KumoriLog.write("language relaunch failed: \(error)")
+      relaunchWhenIdle = false
+      let alert = NSAlert()
+      alert.messageText = L("退出并重新打开 Kumori 后，新语言才会生效", "Quit and reopen Kumori to use the new language")
+      NSApp.activate()
+      alert.runModal()
       return
     }
+    willRelaunch()
+    RelaunchState.save(paused: isPaused, to: .standard)
     NSApp.terminate(nil)
   }
 

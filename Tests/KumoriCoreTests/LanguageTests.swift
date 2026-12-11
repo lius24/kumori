@@ -72,3 +72,22 @@ extension Trait where Self == LanguageTrait {
 @Test(.english) func languageChoiceTitlesEnglish() {
   #expect(LanguageChoice.allCases.map(\.title) == ["System Default", "简体中文", "English"])
 }
+
+/// Review I1/minor: relaunch only when the language actually shown would change.
+@Test func languageChoiceResolves() {
+  #expect(LanguageChoice.zh.resolved(systemLanguages: ["en-US"]) == .zh)
+  #expect(LanguageChoice.en.resolved(systemLanguages: ["zh-Hans-CN"]) == .en)
+  #expect(LanguageChoice.system.resolved(systemLanguages: ["en-US", "zh-Hans-US"]) == .en)
+  #expect(LanguageChoice.system.resolved(systemLanguages: ["zh-Hant-TW"]) == .zh)
+}
+
+/// Review I1: a language relaunch keeps 暂停 — read once at the next launch, then gone.
+@Test func relaunchCarriesPause() throws {
+  let name = "kumori-test-\(UUID().uuidString)"
+  let d = try #require(UserDefaults(suiteName: name))
+  defer { d.removePersistentDomain(forName: name) }
+  #expect(RelaunchState.takePaused(from: d) == false)
+  RelaunchState.save(paused: true, to: d)
+  #expect(RelaunchState.takePaused(from: d) == true)
+  #expect(RelaunchState.takePaused(from: d) == false)
+}

@@ -123,7 +123,7 @@ public struct WordExporter: DocumentPDFExporting {
       while p.isRunning && Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
       if p.isRunning {
         p.terminate()
-        throw ConversionError.wordFailed(L("超时（\(Int(timeout)) 秒）", "timed out after \(Int(timeout)) s"))
+        throw ConversionError.wordFailed(L("超时（\(Int(timeout)) 秒）", "timed out after \(Int(timeout)) seconds"))
       }
       if p.terminationStatus != 0 {
         let msg = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)

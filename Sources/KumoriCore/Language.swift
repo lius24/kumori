@@ -8,8 +8,8 @@ public enum Language: Sendable {
 
   /// Walks the user's languages in order (`Locale.preferredLanguages`, which includes a per-app language set in
   /// System Settings) and takes the first Chinese (any script or region) or English one; neither → English.
-  /// Not `Bundle.main.preferredLocalizations`: the bundle declares only zh-Hans, so macOS would give a
-  /// Traditional Chinese Mac English.
+  /// Not `Bundle.main.preferredLocalizations`: that depends on which `.lproj` folders ship (before zh-Hant was
+  /// declared it gave a Traditional Chinese Mac English); the user's list doesn't.
   public static func pick(_ preferredLanguages: [String]) -> Language {
     for tag in preferredLanguages.map({ $0.lowercased() }) {
       if tag.hasPrefix("zh") { return .zh }
@@ -18,7 +18,8 @@ public enum Language: Sendable {
     return .en
   }
 
-  /// Tests set this to pin a language; the app never does.
+  /// Tests set this to pin a language; the app never does. Like any task-local it doesn't reach `Task.detached`
+  /// (e.g. the Word export timeout text), so a pinned test can't check text built there.
   @TaskLocal public static var override: Language?
 
   /// Fixed for the life of the process: macOS relaunches an app to change its language.
@@ -63,8 +64,8 @@ public enum LanguageChoice: CaseIterable, Sendable {
     }
   }
 
-  /// From the app's own `AppleLanguages`. A language Kumori doesn't have (set in System Settings) reads as
-  /// 跟随系统, since Kumori then falls back to the Mac's list.
+  /// From the app's own `AppleLanguages`. A language Kumori doesn't have (e.g. French set in System Settings)
+  /// replaces the Mac's list, so Kumori shows English; it reads as 跟随系统 here, and choosing 跟随系统 clears it.
   public init(appleLanguages: [String]?) {
     switch appleLanguages?.first?.lowercased() {
     case let tag? where tag.hasPrefix("zh"): self = .zh
@@ -80,5 +81,29 @@ public enum LanguageChoice: CaseIterable, Sendable {
 
   public func save(to defaults: UserDefaults) {
     defaults.set(appleLanguages, forKey: Self.key)
+  }
+
+  /// The language Kumori would show with this choice, given the Mac's own language list.
+  public func resolved(systemLanguages: [String]) -> Language {
+    switch self {
+    case .system: Language.pick(systemLanguages)
+    case .zh: .zh
+    case .en: .en
+    }
+  }
+}
+
+/// What a language relaunch carries over to the next launch: only 暂停, which otherwise isn't saved.
+public enum RelaunchState {
+  static let pausedKey = "relaunchPaused"
+
+  public static func save(paused: Bool, to defaults: UserDefaults) {
+    defaults.set(paused, forKey: pausedKey)
+  }
+
+  /// Read once: the key is removed, so an ordinary launch later starts unpaused as before.
+  public static func takePaused(from defaults: UserDefaults) -> Bool {
+    defer { defaults.removeObject(forKey: pausedKey) }
+    return defaults.bool(forKey: pausedKey)
   }
 }

@@ -60,7 +60,7 @@ final class Notifier: NSObject {
 
   /// "正在…" for a job that is taking a while; the result posted later with the same `id` replaces it.
   func working(_ title: String, id: String) {
-    post(title: title, body: L("完成后会放进剪贴板", "It goes to the clipboard when done"), id: id)
+    post(title: title, body: L("完成后会放进剪贴板", "It'll be copied to the clipboard when it's done"), id: id)
   }
 
   func copiedText(_ text: String, skipped: [FileFailure], id: String) {
@@ -69,19 +69,19 @@ final class Notifier: NSObject {
   }
 
   func copiedImages(_ count: Int, skipped: [FileFailure], id: String) {
-    post(title: L("已复制 \(count) 张图片", "Copied \(plural(count, "image", "images"))"), body: L("可以直接粘贴到聊天或文档里", "Paste it into a chat or document") + Self.skippedLine(skipped), id: id)
+    post(title: L("已复制 \(count) 张图片", "Copied \(plural(count, "image", "images"))"), body: L("可以直接粘贴到聊天或文档里", "Ready to paste into a chat or document") + Self.skippedLine(skipped), id: id)
   }
 
   /// The result is ready, but the user copied something else meanwhile: don't overwrite it, offer 复制 instead.
   func readyToCopy(_ title: String, _ detail: String, skipped: [FileFailure], id: String) {
-    post(title: title, body: L("\(detail)\n期间你复制了别的内容，没有覆盖它。点“复制”再放进剪贴板。", "\(detail)\nYou copied something else meanwhile, so it wasn't replaced. Click Copy to put this on the clipboard.") + Self.skippedLine(skipped),
+    post(title: title, body: L("\(detail)\n期间你复制了别的内容，没有覆盖它。点“复制”再放进剪贴板。", "\(detail)\nYou copied something else in the meantime, so Kumori left your clipboard alone. Click Copy to copy this result.") + Self.skippedLine(skipped),
          category: Self.copyCategory, id: id)
   }
 
   /// 复制路径 has no visible effect, so it always says so.
   func copiedPaths(_ urls: [URL]) {
     guard let first = urls.first?.path else { return }
-    post(title: urls.count == 1 ? L("已复制路径", "Copied path") : L("已复制 \(urls.count) 个路径", "Copied \(urls.count) paths"), body: urls.count == 1 ? first : L("\(first) 等", "\(first) and more"))
+    post(title: urls.count == 1 ? L("已复制路径", "Copied path") : L("已复制 \(urls.count) 个路径", "Copied \(urls.count) paths"), body: urls.count == 1 ? first : L("\(first) 等", "\(first) and \(urls.count - 1) more"))
   }
 
   func savedToDownloads(_ urls: [URL]) {
@@ -104,6 +104,12 @@ final class Notifier: NSObject {
       post(title: L("已放回，其中 \(renamed.count) 个改了名", "Put back; \(renamed.count) renamed"),
            body: L("原位置已经有同名文件，没有覆盖：\(Self.names(renamed.map(\.restored)))", "Files with the same names already exist there, so none were replaced: \(Self.names(renamed.map(\.restored)))"))
     }
+  }
+
+  /// A 复制 click for a result Kumori no longer holds (withdrawn, or from before a relaunch).
+  func expired() {
+    post(title: L("这个结果已失效", "This result is no longer available"),
+         body: L("请重新拖一次文件。", "Drag the files again."))
   }
 
   /// Removes a delivered notification (a held result's 复制 that no longer works).

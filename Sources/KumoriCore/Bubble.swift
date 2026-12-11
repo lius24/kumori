@@ -101,7 +101,7 @@ public func overflowHint(disabled: Set<BubbleKind>, webpAvailable: Bool) -> Stri
   })
   guard !dropped.isEmpty else { return nil }
   let names = overflowOrder.filter(dropped.contains).map(\.kind.menuTitle)
-  return L("拖图片时会有气泡放不下，先藏：", "Hidden first when dragging an image: ") + names.joined(separator: L("、", ", "))
+  return L("拖图片时会有气泡放不下，先藏：", "Too many bubbles for an image drag; these hide first: ") + names.joined(separator: L("、", ", "))
 }
 
 /// A bubble and its direction on the ring, in radians (0 = right, counter-clockwise positive).

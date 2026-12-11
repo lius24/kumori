@@ -17,6 +17,8 @@ final class AppController {
   /// The clipboard's change count right after Kumori's latest write, so one job finishing doesn't look like the user
   /// copying something to another job still running.
   private var lastOwnWrite: Int?
+  /// Web images dropped but not yet handed over by the browser (up to 15 s each); a language relaunch waits.
+  private var pendingWebDrops = 0
 
   init(status: StatusMenu) {
     self.status = status
@@ -24,6 +26,11 @@ final class AppController {
 
   func start() {
     watcher.isPaused = { [unowned self] in status.isPaused }
+    status.otherWorkInProgress = { [unowned self] in MergeWindowController.isAnyOpen || pendingWebDrops > 0 }
+    status.willRelaunch = { [unowned self] in
+      if let id = pendingCopy?.id { notifier.withdraw(id) }  // its 复制 would do nothing in the new instance
+    }
+    MergeWindowController.onAllClosed = { [unowned self] in status.relaunchIfIdle() }
     status.webpAvailable = { [unowned self] in converter.webpAvailable }
     watcher.onTrigger = { [unowned self] cursor, content in
       let bubbles = ringBubbles(content, webpAvailable: converter.webpAvailable,
@@ -41,7 +48,7 @@ final class AppController {
         let plan = dropPlan(bubble: bubble, urls: urls)
         if case .nothing = plan, case .promised = items, let url = urls.first {
           // The browser's image turned out not to fit the bubble (e.g. it came as PNG and 转 PNG was chosen).
-          notifier.failures(L("这张网页图片没法这样处理", "This web image can't be used for that"),
+          notifier.failures(L("这张网页图片没法这样处理", "Can't use this web image for that"),
                             [FileFailure(url: url, reason: L("浏览器给的是 \(url.pathExtension.uppercased()) 图片，这个操作用不上", "The browser gave a \(url.pathExtension.uppercased()) image, which this action can't use"))])
         }
         handle(plan)
@@ -50,7 +57,9 @@ final class AppController {
     watcher.start()
     notifier.onPutBack = { [unowned self] items in putBack(items) }
     notifier.onCopy = { [unowned self] id in
-      guard let pending = pendingCopy, pending.id == id else { return }  // older ones are withdrawn, see clipboardJob
+      // Older ones are withdrawn (see clipboardJob), and so is the held one before a language relaunch; a click
+      // that still reaches here says so rather than doing nothing.
+      guard let pending = pendingCopy, pending.id == id else { notifier.expired(); return }
       pendingCopy = nil
       do {
         try pending.write()
@@ -101,7 +110,7 @@ final class AppController {
       } done: { notifier, payloads, skipped, id in
         notifier.copiedImages(payloads.count, skipped: skipped, id: id)
       } held: { notifier, payloads, skipped, id in
-        notifier.readyToCopy(L("\(payloads.count) 张图片已准备好", "\(plural(payloads.count, "image", "images")) ready"), L("可以粘贴到聊天或文档里", "Ready to paste into a chat or document"), skipped: skipped, id: id)
+        notifier.readyToCopy(L("\(payloads.count) 张图片已准备好", "\(plural(payloads.count, "image", "images")) ready"), L("可以粘贴到聊天或文档里", "You can paste them into a chat or document"), skipped: skipped, id: id)
       }
     case .airdrop(let urls):
       airdrop.send(urls)
@@ -167,8 +176,11 @@ final class AppController {
     let folder: URL
     do { folder = try store.makeDropFolder() } catch { failed(error.localizedDescription); return }
     let once = Once()
-    let finish: @MainActor (URL?, String) -> Void = { url, reason in
+    pendingWebDrops += 1
+    let finish: @MainActor (URL?, String) -> Void = { [unowned self] url, reason in
       guard once.claim() else { return }
+      pendingWebDrops -= 1
+      defer { status.relaunchIfIdle() }  // after `then`, whose conversion counts as busy from its first line
       // A delivered file Kumori can't read (odd extension, an error page under an image name) falls back too.
       if let url, deliveredImageIsUsable(url) { then([url]); return }
       if let (data, format) = fallback, let written = try? store.writeFallback(data, format: format, in: folder) {
@@ -200,7 +212,7 @@ final class AppController {
         renamed.append((item.original, restored))
       }
     }
-    notifier.failures(L("无法放回", "Couldn't put back"), failed)
+    notifier.failures(L("无法放回", "Couldn't put items back"), failed)
     notifier.restoredRenamed(renamed)
   }
 
