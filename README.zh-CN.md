@@ -64,7 +64,7 @@ swift test                     # 跑单元测试
 Sources/KumoriCore   纯逻辑和转换器（格式判定、方向判定、命名、ImageIO、PDF、Word、合并模型）——有单元测试
 Sources/Kumori       菜单栏 app（拖拽监听、气泡面板、合并窗口）
 Tests/KumoriCoreTests
-Packaging/          Info.plist、图标
+Packaging/           Info.plist、图标、语言
 scripts/            打包、签名、安装、画图标
 docs/               设计文档、实现计划、实验结论
 ```
