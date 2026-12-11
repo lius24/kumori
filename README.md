@@ -4,7 +4,11 @@ English · [简体中文](README.zh-CN.md)
 
 (Called Orbit until 2026-12-07. The name is Japanese 曇り, "cloudy".)
 
-A macOS menu-bar tool. While dragging a file in Finder (or an image out of a browser), press **Shift** and a ring of bubbles appears next to the pointer. Let go toward a bubble to convert the file, copy its text, copy it as an image, compress it, copy its path, AirDrop it or move it to the Trash. Everything runs on your Mac; nothing goes online. A personal tool: not signed with a Developer ID, not notarized.
+A macOS menu-bar tool. While dragging a file in Finder (or an image out of a browser), tap **Shift** once (no need to hold it) and a ring of bubbles appears next to the pointer. Let go toward a bubble to convert the file, copy its text, copy it as an image, compress it, copy its path, AirDrop it or move it to the Trash. Everything runs on your Mac; nothing goes online. A personal tool: not signed with a Developer ID, not notarized.
+
+![Drag Beach.heic, tap Shift, let go on Compress to Zip, then JPG, then PDF](docs/media/convert.gif)
+
+*Start dragging, tap Shift, let go toward a bubble.*
 
 ## What it does
 
@@ -32,6 +36,14 @@ A macOS menu-bar tool. While dragging a file in Finder (or an image out of a bro
 - At most 8 bubbles. Untick the ones you don't use under menu-bar icon → **Bubbles**. When an image drag has too many, Convert to HEIC → Convert to WebP → Copy Path → Compress to Zip hide first; the menu says so at the bottom.
 - The menu-bar icon also pauses Kumori and toggles Open at Login.
 - English and Chinese: pick **System Default**, **简体中文** or **English** under menu-bar icon → **Language**; Kumori relaunches to apply it (after any conversion or Combine into PDF window in progress). System Default uses whichever of Chinese or English comes first in your Mac's language list, and English if neither is there.
+
+![Drag a PDF onto Copy Text, then paste it into Notes](docs/media/copy-text.gif)
+
+*Copy Text: the PDF's text goes straight to the clipboard.*
+
+![Drag two PDFs onto PDF, reorder pages, export one file](docs/media/combine.gif)
+
+*Several files onto PDF: reorder pages, then export.*
 
 ## Requirements
 
