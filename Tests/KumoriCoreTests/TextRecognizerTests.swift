@@ -77,7 +77,7 @@ private func input(_ url: URL) -> DropInput { DropInput(url: url, format: Format
 }
 
 /// M7: several failures read as one notification line.
-@Test func failureSummaryNamesTheFirstAndCounts() {
+@Test(.chinese) func failureSummaryNamesTheFirstAndCounts() {
   let a = URL(filePath: "/x/a.txt"), b = URL(filePath: "/x/b.txt"), c = URL(filePath: "/x/c.txt")
   #expect(failureSummary([FileFailure(url: a, reason: "坏了")]) == "a.txt：坏了")
   #expect(failureSummary([FileFailure(url: a, reason: "坏了"), FileFailure(url: b, reason: "别的"),

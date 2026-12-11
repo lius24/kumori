@@ -114,7 +114,7 @@ public func relocateExclusive(_ source: URL, to destination: URL,
 /// several → "归档.zip" next to the first. Adds " 2", " 3", … when taken.
 public func zipDestination(for items: [URL], isTaken: (URL) -> Bool) -> URL {
   let dir = items[0].deletingLastPathComponent()
-  let stem = items.count == 1 ? items[0].lastPathComponent : "归档"
+  let stem = items.count == 1 ? items[0].lastPathComponent : L("归档", "Archive")
   var n = 1
   while true {
     let candidate = dir.appending(path: (n == 1 ? stem : "\(stem) \(n)") + ".zip")
@@ -130,7 +130,8 @@ public func copyPathsText(_ urls: [URL]) -> String {
 
 /// Default name for the merged PDF: "IMG_2041 等 4 个文件.pdf".
 public func mergeDefaultName(first: URL, fileCount: Int) -> String {
-  "\(first.deletingPathExtension().lastPathComponent) 等 \(fileCount) 个文件.pdf"
+  let stem = first.deletingPathExtension().lastPathComponent
+  return L("\(stem) 等 \(fileCount) 个文件.pdf", "\(stem) and \(fileCount - 1) more.pdf")
 }
 
 /// Default `isTaken` for real use.

@@ -16,11 +16,11 @@ public enum Target: String, Sendable, CaseIterable {
 
   public var subtitle: String {
     switch self {
-    case .jpg: "最通用"
-    case .png: "无损"
-    case .heic: "省空间"
-    case .webp: "体积小"
-    case .pdf: "文档"
+    case .jpg: L("最通用", "Most compatible")
+    case .png: L("无损", "Lossless")
+    case .heic: L("省空间", "Smaller")
+    case .webp: L("体积小", "Smallest")
+    case .pdf: L("文档", "Document")
     }
   }
 

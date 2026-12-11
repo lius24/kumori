@@ -42,7 +42,7 @@ private func leftovers(_ dir: URL) throws -> [String] {
   #expect(try leftovers(dir).isEmpty)
 }
 
-@Test func zipSeveralItemsAtTopLevel() throws {
+@Test(.chinese) func zipSeveralItemsAtTopLevel() throws {
   let dir = Fixtures.tempDir()
   try write("a", dir.appending(path: "a.txt"))
   try write("b", dir.appending(path: "Sub/b.txt"))

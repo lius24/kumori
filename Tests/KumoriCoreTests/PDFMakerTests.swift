@@ -60,7 +60,7 @@ private func close(_ a: CGSize, _ w: CGFloat, _ h: CGFloat) -> Bool { abs(a.widt
   #expect(PDFMaker.fittedPage(letterPage, paper: .original) === letterPage)
 }
 
-@Test func paperTitles() {
+@Test(.chinese) func paperTitles() {
   #expect(PaperSize.allCases.map(\.title) == ["Letter", "A4", "跟随原尺寸"])
 }
 

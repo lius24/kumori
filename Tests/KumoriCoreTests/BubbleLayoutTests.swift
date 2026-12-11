@@ -48,7 +48,7 @@ private let photos = URL(filePath: "/u/Pictures/Photos Library.photoslibrary/r/x
   #expect(ringBubbles(urls: [zip], webpAvailable: true, airdropAvailable: true, disabled: [.zip, .copyPath, .airdrop]) == [])
 }
 
-@Test func overflowHintText() {
+@Test(.chinese) func overflowHintText() {
   #expect(overflowHint(disabled: [], webpAvailable: true) == "拖图片时会有气泡放不下，先藏：转 HEIC、转 WebP、复制路径")
   #expect(overflowHint(disabled: [.heic, .webp, .copyPath], webpAvailable: true) == nil)
 }
@@ -71,7 +71,7 @@ private let photos = URL(filePath: "/u/Pictures/Photos Library.photoslibrary/r/x
   #expect(placeBubbles([]).isEmpty)
 }
 
-@Test func bubbleCopy() {
+@Test(.chinese) func bubbleCopy() {
   #expect(Bubble.recognizeText.title == "识别文字")
   #expect(Bubble.copyImage.title == "复制为图片")
   #expect(Bubble.airdrop.title == "AirDrop")

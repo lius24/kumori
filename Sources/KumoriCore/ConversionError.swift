@@ -16,15 +16,15 @@ public enum ConversionError: Error, Equatable, Sendable {
 extension ConversionError: LocalizedError {
   public var errorDescription: String? {
     switch self {
-    case .unreadable: "文件读不出来，可能已损坏或格式不受支持"
-    case .writeFailed: "写入输出文件失败"
-    case .toolMissing(let tool): "找不到 \(tool)"
-    case .toolFailed(let tool, let code, let msg): "\(tool) 出错（\(code)）：\(msg)"
-    case .wordFailed(let msg): "Word 导出失败：\(msg)"
-    case .noText: "没有识别到文字"
-    case .notInTrash: "已不在废纸篓里，无法放回"
-    case .insidePhotosLibrary: "这是“照片”图库里的文件，Kumori 不会动它"
-    case .crossVolume: "原位置和废纸篓不在同一个磁盘上，没能搬回去"
+    case .unreadable: L("文件读不出来，可能已损坏或格式不受支持", "Couldn't read the file. It may be damaged or in an unsupported format.")
+    case .writeFailed: L("写入输出文件失败", "Couldn't write the output file")
+    case .toolMissing(let tool): L("找不到 \(tool)", "\(tool) not found")
+    case .toolFailed(let tool, let code, let msg): L("\(tool) 出错（\(code)）：\(msg)", "\(tool) failed (\(code)): \(msg)")
+    case .wordFailed(let msg): L("Word 导出失败：\(msg)", "Word export failed: \(msg)")
+    case .noText: L("没有识别到文字", "No text found")
+    case .notInTrash: L("已不在废纸篓里，无法放回", "It's no longer in the Trash, so it can't be put back")
+    case .insidePhotosLibrary: L("这是“照片”图库里的文件，Kumori 不会动它", "This file is inside the Photos library; Kumori leaves it alone")
+    case .crossVolume: L("原位置和废纸篓不在同一个磁盘上，没能搬回去", "The original location is on a different disk from the Trash, so it couldn't be moved back")
     }
   }
 }

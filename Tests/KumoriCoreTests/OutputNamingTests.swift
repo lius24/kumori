@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import KumoriCore
 
-@Test func naming() {
+@Test(.chinese) func naming() {
   let src = URL(filePath: "/x/IMG_2041.HEIC")
   #expect(uniqueOutputURL(for: src, fileExtension: "jpg") { _ in false }.path == "/x/IMG_2041.jpg")
   let taken: Set = ["/x/IMG_2041.jpg", "/x/IMG_2041 2.jpg"]
@@ -61,7 +61,7 @@ import Testing
   #expect(outputDirectory(for: URL(filePath: "/x/s.png"), fallback: dl) == URL(filePath: "/x/"))
 }
 
-@Test func zipDestinationNames() {
+@Test(.chinese) func zipDestinationNames() {
   let none: (URL) -> Bool = { _ in false }
   #expect(zipDestination(for: [URL(filePath: "/x/a.txt")], isTaken: none) == URL(filePath: "/x/a.txt.zip"))
   #expect(zipDestination(for: [URL(filePath: "/x/Fold/")], isTaken: none) == URL(filePath: "/x/Fold.zip"))

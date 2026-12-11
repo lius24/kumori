@@ -24,8 +24,8 @@ public final class MergeDocument {
     case single, perFile
     public var title: String {
       switch self {
-      case .single: "合成一个 PDF"
-      case .perFile: "每个文件各一个 PDF"
+      case .single: L("合成一个 PDF", "One PDF")
+      case .perFile: L("每个文件各一个 PDF", "One PDF per File")
       }
     }
   }
@@ -54,7 +54,7 @@ public final class MergeDocument {
 
   public var hasReadyPages: Bool { readyPageCount > 0 }
 
-  public var subtitle: String { "\(readyPageCount) 页 · 来自 \(inputs.count) 个文件" }
+  public var subtitle: String { mergeSubtitle(pages: readyPageCount, files: inputs.count) }
 
   /// PDFs appear immediately; images and documents show a loading placeholder until prepared. Image decoding
   /// runs off the main thread so the window and Kumori's drag monitors stay responsive.
@@ -180,4 +180,9 @@ public final class MergeDocument {
     copy.rotation = (copy.rotation + p.rotation) % 360
     return copy
   }
+}
+
+/// The merge window's subtitle: "5 页 · 来自 3 个文件" / "5 pages · from 3 files".
+func mergeSubtitle(pages: Int, files: Int) -> String {
+  L("\(pages) 页 · 来自 \(files) 个文件", "\(plural(pages, "page", "pages")) · from \(plural(files, "file", "files"))")
 }
