@@ -6,8 +6,8 @@ import ServiceManagement
 @MainActor
 final class StatusMenu: NSObject {
   private var item: NSStatusItem?
-  private let pauseItem = NSMenuItem(title: "暂停 Kumori", action: #selector(togglePause), keyEquivalent: "")
-  private let loginItem = NSMenuItem(title: "登录时启动", action: #selector(toggleLogin), keyEquivalent: "")
+  private let pauseItem = NSMenuItem(title: L("暂停 Kumori", "Pause Kumori"), action: #selector(togglePause), keyEquivalent: "")
+  private let loginItem = NSMenuItem(title: L("登录时启动", "Open at Login"), action: #selector(toggleLogin), keyEquivalent: "")
   private let bubblesMenu = NSMenu()
   private var busyCount = 0
   /// Bubbles the user unticked under 气泡; saved in UserDefaults.
@@ -16,7 +16,7 @@ final class StatusMenu: NSObject {
   var webpAvailable: () -> Bool = { true }
 
   private(set) var isPaused = false {
-    didSet { pauseItem.title = isPaused ? "恢复 Kumori" : "暂停 Kumori"; refreshIcon() }
+    didSet { pauseItem.title = isPaused ? L("恢复 Kumori", "Resume Kumori") : L("暂停 Kumori", "Pause Kumori"); refreshIcon() }
   }
 
   func install() {
@@ -25,17 +25,17 @@ final class StatusMenu: NSObject {
     let menu = NSMenu()
     pauseItem.target = self
     menu.addItem(pauseItem)
-    let bubbles = NSMenuItem(title: "气泡", action: nil, keyEquivalent: "")
+    let bubbles = NSMenuItem(title: L("气泡", "Bubbles"), action: nil, keyEquivalent: "")
     bubbles.submenu = bubblesMenu
     bubblesMenu.delegate = self
     menu.addItem(bubbles)
     loginItem.target = self
     menu.addItem(loginItem)
     menu.addItem(.separator())
-    let about = NSMenuItem(title: "关于 Kumori", action: #selector(showAbout), keyEquivalent: "")
+    let about = NSMenuItem(title: L("关于 Kumori", "About Kumori"), action: #selector(showAbout), keyEquivalent: "")
     about.target = self
     menu.addItem(about)
-    menu.addItem(NSMenuItem(title: "退出 Kumori", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    menu.addItem(NSMenuItem(title: L("退出 Kumori", "Quit Kumori"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     menu.delegate = self
     item.menu = menu
     refreshIcon()
@@ -49,11 +49,11 @@ final class StatusMenu: NSObject {
 
   private func refreshIcon() {
     let image = isPaused && busyCount == 0
-      ? NSImage(systemSymbolName: "pause.circle", accessibilityDescription: "Kumori 已暂停")
+      ? NSImage(systemSymbolName: "pause.circle", accessibilityDescription: L("Kumori 已暂停", "Kumori is paused"))
       : MenuBarGlyph.image(busy: busyCount > 0)
     image?.isTemplate = true
     item?.button?.image = image
-    item?.button?.toolTip = busyCount > 0 ? "Kumori：正在转换…" : "Kumori"
+    item?.button?.toolTip = busyCount > 0 ? L("Kumori：正在转换…", "Kumori: converting…") : "Kumori"
   }
 
   @objc private func togglePause() { isPaused.toggle() }
@@ -88,7 +88,7 @@ final class StatusMenu: NSObject {
       if service.status == .enabled { try service.unregister() } else { try service.register() }
     } catch {
       let alert = NSAlert()
-      alert.messageText = "无法更改登录时启动"
+      alert.messageText = L("无法更改登录时启动", "Couldn't change Open at Login")
       alert.informativeText = error.localizedDescription
       NSApp.activate()
       alert.runModal()
@@ -98,7 +98,7 @@ final class StatusMenu: NSObject {
   @objc private func showAbout() {
     NSApp.activate()
     NSApp.orderFrontStandardAboutPanel(options: [
-      .credits: NSAttributedString(string: "拖文件时按 Shift，往气泡方向松手就能转格式。全部在本机处理。"),
+      .credits: NSAttributedString(string: L("拖文件时按 Shift，往气泡方向松手就能转格式。全部在本机处理。", "Press Shift while dragging a file, then let go toward a bubble to convert it. Everything is processed on this Mac.")),
     ])
   }
 }

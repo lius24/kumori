@@ -41,8 +41,8 @@ final class AppController {
         let plan = dropPlan(bubble: bubble, urls: urls)
         if case .nothing = plan, case .promised = items, let url = urls.first {
           // The browser's image turned out not to fit the bubble (e.g. it came as PNG and 转 PNG was chosen).
-          notifier.failures("这张网页图片没法这样处理",
-                            [FileFailure(url: url, reason: "浏览器给的是 \(url.pathExtension.uppercased()) 图片，这个操作用不上")])
+          notifier.failures(L("这张网页图片没法这样处理", "This web image can't be used for that"),
+                            [FileFailure(url: url, reason: L("浏览器给的是 \(url.pathExtension.uppercased()) 图片，这个操作用不上", "The browser gave a \(url.pathExtension.uppercased()) image, which this action can't use"))])
         }
         handle(plan)
       }
@@ -56,7 +56,7 @@ final class AppController {
         try pending.write()
         lastOwnWrite = NSPasteboard.general.changeCount
       } catch {
-        notifier.failures("复制失败", [FileFailure(url: URL(filePath: "/剪贴板"), reason: error.localizedDescription)])
+        notifier.failures(L("复制失败", "Copy failed"), [FileFailure(url: URL(filePath: L("/剪贴板", "/Clipboard")), reason: error.localizedDescription)])
       }
     }
     notifier.start()
@@ -71,7 +71,7 @@ final class AppController {
         do {
           _ = try await Task.detached { try Zipper.zip(items, to: zipDestination(for: items, isTaken: fileExists)) }.value
         } catch {
-          self.notifier.failures("压缩失败", [FileFailure(url: items[0], reason: error.localizedDescription)])
+          self.notifier.failures(L("压缩失败", "Compression failed"), [FileFailure(url: items[0], reason: error.localizedDescription)])
         }
       }
     case .copyPaths(let urls):
@@ -81,7 +81,7 @@ final class AppController {
       notifier.copiedPaths(urls)
     case .recognizeText(let inputs):
       let converter = self.converter
-      clipboardJob(inputs, working: "正在识别文字…", failedTitle: "识别文字失败") {
+      clipboardJob(inputs, working: L("正在识别文字…", "Recognizing text…"), failedTitle: L("识别文字失败", "Couldn't recognize text")) {
         try await Task.detached { try await TextRecognizer(converter: converter).recognize(inputs) }.value
       } write: { text in
         NSPasteboard.general.clearContents()
@@ -90,25 +90,25 @@ final class AppController {
         notifier.copiedText(text, skipped: skipped, id: id)
       } held: { notifier, text, skipped, id in
         let s = textSummary(text)
-        notifier.readyToCopy("文字已识别好", "\(s.characters) 个字 · \(s.preview)", skipped: skipped, id: id)
+        notifier.readyToCopy(L("文字已识别好", "Text is ready"), L("\(s.characters) 个字 · \(s.preview)", "\(plural(s.characters, "character", "characters")) · \(s.preview)"), skipped: skipped, id: id)
       }
     case .copyImages(let inputs):
       let converter = self.converter
-      clipboardJob(inputs, working: "正在准备图片…", failedTitle: "复制图片失败") {
+      clipboardJob(inputs, working: L("正在准备图片…", "Preparing images…"), failedTitle: L("复制图片失败", "Couldn't copy images")) {
         try await Task.detached { try ImageClipboard.payloads(inputs, converter: converter) }.value
       } write: { payloads in
         try ImageClipboard.write(payloads, to: .general)
       } done: { notifier, payloads, skipped, id in
         notifier.copiedImages(payloads.count, skipped: skipped, id: id)
       } held: { notifier, payloads, skipped, id in
-        notifier.readyToCopy("\(payloads.count) 张图片已准备好", "可以粘贴到聊天或文档里", skipped: skipped, id: id)
+        notifier.readyToCopy(L("\(payloads.count) 张图片已准备好", "\(plural(payloads.count, "image", "images")) ready"), L("可以粘贴到聊天或文档里", "Ready to paste into a chat or document"), skipped: skipped, id: id)
       }
     case .airdrop(let urls):
       airdrop.send(urls)
     case .trash(let urls):
       let result = Trasher().trash(urls)
       notifier.trashed(result.trashed)
-      notifier.failures("没能移到废纸篓", result.failed.map { FileFailure(url: $0.0, reason: $0.1.localizedDescription) })
+      notifier.failures(L("没能移到废纸篓", "Couldn't move to Trash"), result.failed.map { FileFailure(url: $0.0, reason: $0.1.localizedDescription) })
     case .merge(let inputs):
       MergeWindowController.show(inputs: inputs)
     case .convertEach(let target, let inputs):
@@ -124,7 +124,7 @@ final class AppController {
             failed.append(FileFailure(url: input.url, reason: error.localizedDescription))
           }
         }
-        self.notifier.failures("转换失败", failed)
+        self.notifier.failures(L("转换失败", "Conversion failed"), failed)
         Self.reveal(relocated)
         if !relocated.isEmpty { self.notifier.savedToDownloads(relocated) }
       }
@@ -145,7 +145,7 @@ final class AppController {
             self.notifier.fallback(input.url)
           }
         } catch {
-          self.notifier.failures("转换失败", [FileFailure(url: input.url, reason: error.localizedDescription)])
+          self.notifier.failures(L("转换失败", "Conversion failed"), [FileFailure(url: input.url, reason: error.localizedDescription)])
         }
       }
     }
@@ -162,7 +162,7 @@ final class AppController {
     let store = webStore
     store.removeOld()
     let failed: @MainActor (String) -> Void = { [unowned self] reason in
-      notifier.failures("没能拿到网页图片", [FileFailure(url: URL(filePath: "/网页图片"), reason: reason)])
+      notifier.failures(L("没能拿到网页图片", "Couldn't get the web image"), [FileFailure(url: URL(filePath: L("/网页图片", "/Web Image")), reason: reason)])
     }
     let folder: URL
     do { folder = try store.makeDropFolder() } catch { failed(error.localizedDescription); return }
@@ -174,10 +174,10 @@ final class AppController {
       if let (data, format) = fallback, let written = try? store.writeFallback(data, format: format, in: folder) {
         then([written])
       } else {
-        failed(url.map { "浏览器给的文件“\($0.lastPathComponent)”读不出来" } ?? reason)
+        failed(url.map { L("浏览器给的文件“\($0.lastPathComponent)”读不出来", "Couldn't read the file “\($0.lastPathComponent)” from the browser") } ?? reason)
       }
     }
-    guard let receiver else { finish(nil, "浏览器没有提供图片文件"); return }
+    guard let receiver else { finish(nil, L("浏览器没有提供图片文件", "The browser didn't provide an image file")); return }
     // The reader runs on the queue given here. It must be the main queue: this closure is written inside a
     // main-actor method, so Swift 6 checks at run time that it runs on the main thread (a background queue crashed).
     // The browser writes the file before calling it, so nothing slow happens here.
@@ -186,7 +186,7 @@ final class AppController {
     }
     Task { @MainActor in
       try? await Task.sleep(for: .seconds(15))
-      finish(nil, "浏览器 15 秒内没有交出图片")
+      finish(nil, L("浏览器 15 秒内没有交出图片", "The browser didn't hand over the image within 15 seconds"))
     }
   }
 
@@ -200,7 +200,7 @@ final class AppController {
         renamed.append((item.original, restored))
       }
     }
-    notifier.failures("无法放回", failed)
+    notifier.failures(L("无法放回", "Couldn't put back"), failed)
     notifier.restoredRenamed(renamed)
   }
 

@@ -1,12 +1,14 @@
 import Testing
 @testable import KumoriCore
 
+/// Input is the user's language list in order (`Locale.preferredLanguages`): the first Chinese or English entry wins.
 @Test func languagePick() {
-  #expect(Language.pick(["zh-Hans"]) == .zh)
-  #expect(Language.pick(["zh-Hant"]) == .zh)
+  #expect(Language.pick(["zh-Hans-CN"]) == .zh)
+  #expect(Language.pick(["zh-Hant-TW"]) == .zh)
   #expect(Language.pick(["zh-HK", "en"]) == .zh)
-  #expect(Language.pick(["en"]) == .en)
-  #expect(Language.pick(["fr", "zh-Hans"]) == .en)
+  #expect(Language.pick(["ja-JP", "zh-Hans"]) == .zh)
+  #expect(Language.pick(["en-US", "zh-Hans-US"]) == .en)
+  #expect(Language.pick(["fr-FR"]) == .en)
   #expect(Language.pick([]) == .en)
 }
 
