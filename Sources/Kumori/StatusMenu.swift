@@ -2,14 +2,17 @@ import AppKit
 import KumoriCore
 import ServiceManagement
 
-/// The menu bar icon and its menu: 暂停/恢复, 气泡 (which bubbles show), 登录时启动, 关于, 退出.
+/// The menu bar icon and its menu: 暂停/恢复, 气泡 (which bubbles show), 语言, 登录时启动, 关于, 退出.
 @MainActor
 final class StatusMenu: NSObject {
   private var item: NSStatusItem?
   private let pauseItem = NSMenuItem(title: L("暂停 Kumori", "Pause Kumori"), action: #selector(togglePause), keyEquivalent: "")
   private let loginItem = NSMenuItem(title: L("登录时启动", "Open at Login"), action: #selector(toggleLogin), keyEquivalent: "")
   private let bubblesMenu = NSMenu()
+  private let languageMenu = NSMenu()
   private var busyCount = 0
+  /// A new language was picked while a conversion ran: relaunch once the last one ends.
+  private var relaunchWhenIdle = false
   /// Bubbles the user unticked under 气泡; saved in UserDefaults.
   private(set) var disabledBubbles = BubbleSettings.load(.standard)
   /// Whether WebP conversion is possible (cwebp installed) — the overflow hint counts it.
@@ -29,6 +32,10 @@ final class StatusMenu: NSObject {
     bubbles.submenu = bubblesMenu
     bubblesMenu.delegate = self
     menu.addItem(bubbles)
+    let language = NSMenuItem(title: L("语言", "Language"), action: nil, keyEquivalent: "")
+    language.submenu = languageMenu
+    languageMenu.delegate = self
+    menu.addItem(language)
     loginItem.target = self
     menu.addItem(loginItem)
     menu.addItem(.separator())
@@ -45,6 +52,7 @@ final class StatusMenu: NSObject {
   func setBusy(_ busy: Bool) {
     busyCount = max(0, busyCount + (busy ? 1 : -1))
     refreshIcon()
+    relaunchIfIdle()
   }
 
   private func refreshIcon() {
@@ -82,6 +90,52 @@ final class StatusMenu: NSObject {
     }
   }
 
+  private var languageDomain: String { Bundle.main.bundleIdentifier ?? "" }
+
+  private func rebuildLanguageMenu() {
+    languageMenu.removeAllItems()
+    let current = LanguageChoice.load(.standard, domain: languageDomain)
+    for (i, choice) in LanguageChoice.allCases.enumerated() {
+      let item = NSMenuItem(title: choice.title, action: #selector(chooseLanguage), keyEquivalent: "")
+      item.target = self
+      item.tag = i
+      item.state = choice == current ? .on : .off
+      languageMenu.addItem(item)
+      if choice == .system { languageMenu.addItem(.separator()) }
+    }
+    if relaunchWhenIdle {
+      languageMenu.addItem(.separator())
+      let note = NSMenuItem(title: L("转换完成后重启生效", "Applies after the current conversion"), action: nil,
+                            keyEquivalent: "")
+      note.isEnabled = false
+      languageMenu.addItem(note)
+    }
+  }
+
+  /// The texts are read once at launch, so a new language needs a relaunch (about a second).
+  @objc private func chooseLanguage(_ sender: NSMenuItem) {
+    let choice = LanguageChoice.allCases[sender.tag]
+    guard choice != LanguageChoice.load(.standard, domain: languageDomain) else { return }
+    choice.save(to: .standard)
+    relaunchWhenIdle = true
+    relaunchIfIdle()
+  }
+
+  /// Opens a fresh copy a moment after this one quits, so the two never watch drags at the same time.
+  private func relaunchIfIdle() {
+    guard relaunchWhenIdle, busyCount == 0 else { return }
+    let reopen = Process()
+    reopen.executableURL = URL(filePath: "/bin/sh")
+    reopen.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+    do {
+      try reopen.run()
+    } catch {
+      KumoriLog.write("language relaunch failed: \(error)")
+      return
+    }
+    NSApp.terminate(nil)
+  }
+
   @objc private func toggleLogin() {
     let service = SMAppService.mainApp
     do {
@@ -106,6 +160,7 @@ final class StatusMenu: NSObject {
 extension StatusMenu: NSMenuDelegate {
   func menuNeedsUpdate(_ menu: NSMenu) {
     if menu === bubblesMenu { rebuildBubblesMenu(); return }
+    if menu === languageMenu { rebuildLanguageMenu(); return }
     loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
   }
 }

@@ -36,3 +36,49 @@ public func L(_ zh: String, _ en: String) -> String {
 public func plural(_ n: Int, _ one: String, _ many: String) -> String {
   "\(n) \(n == 1 ? one : many)"
 }
+
+/// The 语言 / Language menu: follow the Mac, or pin Kumori to one language (user's request, 2026-12-10).
+/// Stored as the app's own `AppleLanguages`, the key System Settings → Language & Region → Applications writes, so
+/// `Locale.preferredLanguages` (and `Language.pick`) see it after the relaunch that applies it.
+public enum LanguageChoice: CaseIterable, Sendable {
+  case system, zh, en
+
+  public static let key = "AppleLanguages"
+
+  /// The two languages are named in themselves, so they stay recognisable whatever the menu's language.
+  public var title: String {
+    switch self {
+    case .system: L("跟随系统", "System Default")
+    case .zh: "简体中文"
+    case .en: "English"
+    }
+  }
+
+  /// What goes in the app's `AppleLanguages`; nil removes it.
+  public var appleLanguages: [String]? {
+    switch self {
+    case .system: nil
+    case .zh: ["zh-Hans"]
+    case .en: ["en"]
+    }
+  }
+
+  /// From the app's own `AppleLanguages`. A language Kumori doesn't have (set in System Settings) reads as
+  /// 跟随系统, since Kumori then falls back to the Mac's list.
+  public init(appleLanguages: [String]?) {
+    switch appleLanguages?.first?.lowercased() {
+    case let tag? where tag.hasPrefix("zh"): self = .zh
+    case let tag? where tag.hasPrefix("en"): self = .en
+    default: self = .system
+    }
+  }
+
+  /// Reads only the app's own domain: `defaults.array(forKey:)` would also see the Mac-wide list.
+  public static func load(_ defaults: UserDefaults, domain: String) -> LanguageChoice {
+    LanguageChoice(appleLanguages: defaults.persistentDomain(forName: domain)?[key] as? [String])
+  }
+
+  public func save(to defaults: UserDefaults) {
+    defaults.set(appleLanguages, forKey: Self.key)
+  }
+}

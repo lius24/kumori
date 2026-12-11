@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import KumoriCore
 
@@ -35,4 +36,39 @@ struct LanguageTrait: TestTrait, SuiteTrait, TestScoping {
 extension Trait where Self == LanguageTrait {
   static var chinese: Self { LanguageTrait(language: .zh) }
   static var english: Self { LanguageTrait(language: .en) }
+}
+
+/// The menu's 语言 choice is stored as the app's own AppleLanguages — the same key System Settings writes for a
+/// per-app language — so either place changes it.
+@Test func languageChoiceStoredValue() {
+  #expect(LanguageChoice.system.appleLanguages == nil)
+  #expect(LanguageChoice.zh.appleLanguages == ["zh-Hans"])
+  #expect(LanguageChoice.en.appleLanguages == ["en"])
+  #expect(LanguageChoice(appleLanguages: nil) == .system)
+  #expect(LanguageChoice(appleLanguages: ["zh-Hans"]) == .zh)
+  #expect(LanguageChoice(appleLanguages: ["zh-Hant-TW"]) == .zh)
+  #expect(LanguageChoice(appleLanguages: ["en-GB"]) == .en)
+  #expect(LanguageChoice(appleLanguages: ["fr"]) == .system)
+}
+
+@Test func languageChoiceSavesToTheAppsOwnDomain() throws {
+  let name = "kumori-test-\(UUID().uuidString)"
+  let d = try #require(UserDefaults(suiteName: name))
+  defer { d.removePersistentDomain(forName: name) }
+  #expect(LanguageChoice.load(d, domain: name) == .system)
+  LanguageChoice.en.save(to: d)
+  #expect(LanguageChoice.load(d, domain: name) == .en)
+  LanguageChoice.zh.save(to: d)
+  #expect(LanguageChoice.load(d, domain: name) == .zh)
+  LanguageChoice.system.save(to: d)
+  #expect(LanguageChoice.load(d, domain: name) == .system)
+}
+
+/// The two languages are always written in themselves, so a menu in the wrong language still shows the way back.
+@Test(.chinese) func languageChoiceTitlesChinese() {
+  #expect(LanguageChoice.allCases.map(\.title) == ["跟随系统", "简体中文", "English"])
+}
+
+@Test(.english) func languageChoiceTitlesEnglish() {
+  #expect(LanguageChoice.allCases.map(\.title) == ["System Default", "简体中文", "English"])
 }
