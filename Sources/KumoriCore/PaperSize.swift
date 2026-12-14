@@ -7,7 +7,7 @@ public enum PaperSize: String, CaseIterable, Sendable {
     switch self {
     case .letter: "Letter"
     case .a4: "A4"
-    case .original: "跟随原尺寸"
+    case .original: L("跟随原尺寸", "Original Size")
     }
   }
 

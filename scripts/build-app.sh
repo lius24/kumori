@@ -20,6 +20,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Kumori"
 cp Packaging/Info.plist "$APP/Contents/Info.plist"
 cp Packaging/Kumori.icns "$APP/Contents/Resources/Kumori.icns"
+# Declares the app's languages (en, zh-Hans, zh-Hant) and translates Info.plist text; see Sources/KumoriCore/Language.swift.
+cp -R Packaging/*.lproj "$APP/Contents/Resources/"
 
 HASH=$(security find-certificate -c "Orbit Local Signing" -Z 2>/dev/null | awk '/SHA-1 hash:/ {print $3; exit}' || true)
 if [[ -n "${HASH:-}" ]]; then

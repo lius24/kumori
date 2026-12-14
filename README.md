@@ -1,68 +1,86 @@
 # Kumori
 
-（2026-12-07 以前叫 Orbit。名字取自日文「曇り」，阴天。）
+English · [简体中文](README.zh-CN.md)
 
-macOS 菜单栏小工具：在 Finder 里拖文件（或从浏览器拖图片）时按一下 **Shift**，光标旁边弹出一圈气泡，往某个气泡的方向松手：转格式、识别文字、复制图片、压缩、复制路径、AirDrop 或移到废纸篓。全部在本机处理，不联网。个人自用，未签名、未公证。
+(Called Orbit until 2026-12-07. The name is Japanese 曇り, "cloudy".)
 
-## 能做什么
+A macOS menu-bar tool. While dragging a file in Finder (or an image out of a browser), tap **Shift** once (no need to hold it) and a ring of bubbles appears next to the pointer. Let go toward a bubble to convert the file, copy its text, copy it as an image, compress it, copy its path, AirDrop it or move it to the Trash. Everything runs on your Mac; nothing goes online. Open source under the [MIT License](LICENSE). Not signed with a Developer ID or notarized, so build it from source (see below).
 
-| 拖进来的文件 | 可以转成 |
+![Drag Beach.heic, tap Shift, let go on Compress to Zip, then JPG, then PDF](docs/media/convert.gif)
+
+*Start dragging, tap Shift, let go toward a bubble.*
+
+## What it does
+
+| Dragged file | Converts to |
 |---|---|
-| HEIC / JPG / PNG / WebP / TIFF | JPG、PNG、HEIC、WebP（自己的格式不显示）、PDF |
-| docx / doc / rtf | PDF（用 Microsoft Word 导出；Word 不可用时改用系统方式，会发通知提醒排版可能有出入） |
-| 多个文件拖到 PDF | 打开"合并为 PDF"窗口：排序、旋转、删页，合成一个或每个文件各一个 |
+| HEIC / JPG / PNG / WebP / TIFF | JPG, PNG, HEIC, WebP (not its own format), PDF |
+| docx / doc / rtf | PDF (exported with Microsoft Word; if Word isn't available, macOS converts it and a notification warns the layout may differ) |
+| Several files onto PDF | Opens the "Combine into PDF" window: reorder, rotate, delete pages; make one PDF or one PDF per file |
 
-| 动作气泡 | 对什么有效 | 做什么 |
+| Action bubble | Works on | What it does |
 |---|---|---|
-| 识别文字 | 图片、PDF | 识别中英文，复制到剪贴板（PDF 有文字层就直接取）。读不出的文件跳过并在通知里说明；等待期间你复制了别的，不会被覆盖，通知里点"复制"再放进去 |
-| 复制为图片 | 图片 | 把图片本身放进剪贴板，能直接粘贴进聊天（读不出的跳过；同样不覆盖你期间复制的内容） |
-| 压缩为 zip | 任何文件、文件夹 | 在旁边生成 zip（和 Finder 的"压缩"一样：一个项目叫 `名字.zip`，多个叫 `归档.zip`） |
-| 复制路径 | 任何文件、文件夹 | 把完整路径放进剪贴板，多个一行一个 |
-| AirDrop | 任何文件、文件夹 | 弹出系统 AirDrop 窗口（固定在正下方）；发完或取消后回到原来的 app |
-| 废纸篓 | 任何文件、文件夹 | 移到废纸篓，通知里有 **放回** 按钮（紧挨 AirDrop 的逆时针一侧；要瞄准并拖到它跟前才会选中，选中变红；通知被关掉时不显示） |
+| Copy Text | Images, PDFs | Recognizes Chinese and English text and puts it on the clipboard (a PDF's text layer is used directly). Unreadable files are skipped and named in the notification. If you copy something else while it works, that isn't overwritten: click **Copy** in the notification instead |
+| Copy as Image | Images | Puts the image itself on the clipboard, ready to paste into a chat (unreadable files are skipped; your own copy in the meantime isn't overwritten either) |
+| Compress to Zip | Any files or folders | Makes a zip next to them, like Finder's Compress: `name.zip` for one item, `Archive.zip` for several |
+| Copy Path | Any files or folders | Puts the full path on the clipboard, one per line |
+| AirDrop | Any files or folders | Its bubble always sits straight down. Opens the system AirDrop sheet; returns to your app afterwards |
+| Move to Trash | Any files or folders | Moves to the Trash; the notification has a **Put Back** button. It sits counter-clockwise next to AirDrop and only selects when you aim at it and drag right up to it (it turns red). Hidden when notifications are off, since Put Back would be unreachable |
 
-- 输出放在原文件旁边，同名就加 " 2"、" 3"，**从不覆盖**。
-- 拖动**开始之后**才按下的 Shift 才算：按住 Shift 多选再拖走文件，不会弹菜单。
-- 气泡像 Dock 一样：拖向哪个方向，哪个就放大；在触控板上换选中气泡时会轻轻"咔"一下。
-- 在气泡圈中间松手、或拖出圈外松手 = 取消。
-- 结果不在原文件旁边时（剪贴板、"下载"、废纸篓）会发通知告诉你去哪了。
-- **从 Safari / Chrome 拖图片**也会弹环：可以转格式、转 PDF、识别文字、复制为图片、AirDrop，结果存到"下载"。截图后右下角的小缩略图也一样。
-- 环上最多 8 个气泡。菜单栏图标 → **气泡** 里可以取消勾选不用的；拖图片时放不下，会按 HEIC 转换 → WebP 转换 → 复制路径 → zip 的顺序先藏，菜单最下面有提示。
-- 菜单栏图标还可以暂停 Kumori、设置登录时启动。
+- Output goes next to the original. Taken names get " 2", " 3": **nothing is ever overwritten**.
+- Only a Shift press **after** the drag starts counts: Shift-clicking files to select them and then dragging doesn't open the ring.
+- Bubbles magnify like the Dock toward the direction you drag; on a trackpad, changing bubble gives a light click.
+- Letting go in the middle of the ring, or outside it, cancels.
+- When the result isn't next to the original (clipboard, Downloads, Trash), a notification says where it went.
+- **Images dragged out of Safari or Chrome** open the ring too: convert, make a PDF, copy text, copy as image, AirDrop; results go to Downloads. The screenshot thumbnail in the corner of the screen works the same way.
+- At most 8 bubbles. Untick the ones you don't use under menu-bar icon → **Bubbles**. When an image drag has too many, Convert to HEIC → Convert to WebP → Copy Path → Compress to Zip hide first; the menu says so at the bottom.
+- The menu-bar icon also pauses Kumori and toggles Open at Login.
+- English and Chinese: pick **System Default**, **简体中文** or **English** under menu-bar icon → **Language**; Kumori relaunches to apply it (after any conversion or Combine into PDF window in progress). System Default uses whichever of Chinese or English comes first in your Mac's language list, and English if neither is there.
 
-## 需要
+![Drag a PDF onto Copy Text, then paste it into Notes](docs/media/copy-text.gif)
 
-- macOS 26 以上，Apple Silicon，Xcode 27（或对应的命令行工具）。
-- WebP 输出需要 `cwebp`：`brew install webp`。没有就不显示 WebP 气泡。
-- docx 转 PDF 推荐装 Microsoft Word；第一次会弹"允许 Kumori 控制 Microsoft Word"。
-- **不需要**辅助功能、输入监控等权限。
+*Copy Text: the PDF's text goes straight to the clipboard.*
 
-## 编译和安装
+![Drag two PDFs onto PDF, reorder pages, export one file](docs/media/combine.gif)
+
+*Several files onto PDF: reorder pages, then export.*
+
+## Requirements
+
+- macOS 26 or later, Apple Silicon, Xcode 27 (or its command-line tools).
+- WebP output needs `cwebp`: `brew install webp`. Without it there's no WebP bubble.
+- Word documents to PDF work best with Microsoft Word installed; the first time, macOS asks to let Kumori control Microsoft Word.
+- **No** Accessibility, Input Monitoring or other permissions needed.
+
+## Build and install
 
 ```sh
-scripts/make-signing-cert.sh   # 只需一次：在登录钥匙串建 "Orbit Local Signing" 自签名证书，
-                               # 让系统授权在重新编译后仍然有效；证书名沿用改名前的 Orbit
-scripts/build-app.sh           # 生成 dist/Kumori.app
-scripts/install.sh             # 装到 ~/Applications/Kumori.app 并启动
-swift test                     # 跑单元测试
+scripts/make-signing-cert.sh   # once: creates the self-signed "Orbit Local Signing" certificate in the login
+                               # keychain, so macOS permissions survive rebuilds (name kept from before the rename)
+scripts/build-app.sh           # builds dist/Kumori.app
+scripts/install.sh             # installs to ~/Applications/Kumori.app and opens it
+swift test                     # runs the unit tests
 ```
 
-## 已知限制
+## Known limits
 
-- 从"照片"app 拖出来的照片、截图缩略图、网页图片可以转换（结果存到"下载"），但不会显示废纸篓、zip、复制路径——它们没有真正的原位置，Kumori 也从不动照片图库。
-- 网页图片一次只拖一张。
-- Finder 的 Cmd+Z 撤销不了 Kumori 的操作；移到废纸篓的用通知里的"放回"。
-- 没有 Esc 取消（需要辅助功能权限，为了零权限没做）。
-- 视频、音频、PDF 压缩不在第一版范围内。
+- Photos dragged out of the Photos app, screenshot thumbnails and web images can be converted (results go to Downloads), but don't get Move to Trash, Compress to Zip or Copy Path: they have no real original location, and Kumori never touches the Photos library.
+- One web image per drag.
+- Finder's Cmd+Z can't undo Kumori; use **Put Back** in the notification for the Trash.
+- No Esc to cancel (it would need the Accessibility permission, and Kumori asks for none).
+- Video, audio and PDF compression are out of scope for the first version.
 
-## 目录
+## Layout
 
 ```
-Sources/KumoriCore   纯逻辑和转换器（格式判定、方向判定、命名、ImageIO、PDF、Word、合并模型）——有单元测试
-Sources/Kumori       菜单栏 app（拖拽监听、气泡面板、合并窗口）
+Sources/KumoriCore   logic and converters (formats, direction, naming, ImageIO, PDF, Word, merge model) — unit-tested
+Sources/Kumori       the menu-bar app (drag watching, bubble panel, merge window)
 Tests/KumoriCoreTests
-Packaging/          Info.plist、图标
-scripts/            打包、签名、安装、画图标
-docs/               设计文档、实现计划、实验结论
-spikes/DragSpike    第一步的一次性实验代码
+Packaging/           Info.plist, icon, languages
+scripts/             build, signing, install, icon drawing
+docs/                design docs, implementation plans, experiment notes
 ```
+
+## License
+
+[MIT](LICENSE) © 2026 lius24

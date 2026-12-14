@@ -19,7 +19,7 @@ import Testing
   #expect(webImageFormat(promisedType: nil, availableTypes: ["public.url", "public.utf8-plain-text", "public.rtf"]) == nil)
 }
 
-@Test func storeWritesFallbackAndCleansOld() throws {
+@Test(.chinese) func storeWritesFallbackAndCleansOld() throws {
   let store = WebImageStore(root: Fixtures.tempDir("web"))
   let a = try store.makeDropFolder(), b = try store.makeDropFolder()
   #expect(a != b)

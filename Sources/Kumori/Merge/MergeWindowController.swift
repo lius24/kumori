@@ -3,10 +3,13 @@ import KumoriCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Opens one "合并为 PDF" window per multi-file drop onto the PDF bubble.
+/// Opens one 合并为 PDF window per multi-file drop onto the PDF bubble.
 @MainActor
 final class MergeWindowController: NSObject, NSWindowDelegate {
   private static var open: Set<MergeWindowController> = []
+  static var isAnyOpen: Bool { !open.isEmpty }
+  /// Called after the last window closes (a pending language relaunch waits for it).
+  static var onAllClosed: () -> Void = {}
 
   private let document: MergeDocument
   private let window: NSWindow
@@ -27,7 +30,7 @@ final class MergeWindowController: NSObject, NSWindowDelegate {
     let host = NSHostingController(rootView: MergeView(document: document, onExport: { [weak self] in self?.export() }))
     host.sceneBridgingOptions = [.toolbars, .title]
     window.contentViewController = host
-    window.title = "合并为 PDF"
+    window.title = L("合并为 PDF", "Combine into PDF")
     window.minSize = NSSize(width: 640, height: 440)
     window.isReleasedWhenClosed = false
     window.delegate = self
@@ -77,5 +80,6 @@ final class MergeWindowController: NSObject, NSWindowDelegate {
 
   func windowWillClose(_ notification: Notification) {
     Self.open.remove(self)
+    if Self.open.isEmpty { Self.onAllClosed() }
   }
 }

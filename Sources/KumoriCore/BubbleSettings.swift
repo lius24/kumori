@@ -6,17 +6,17 @@ public enum BubbleKind: String, CaseIterable, Sendable {
 
   public var menuTitle: String {
     switch self {
-    case .jpg: "转 JPG"
-    case .png: "转 PNG"
-    case .heic: "转 HEIC"
-    case .webp: "转 WebP"
-    case .pdf: "转 PDF"
-    case .recognizeText: "识别文字"
-    case .copyImage: "复制为图片"
-    case .zip: "压缩为 zip"
-    case .copyPath: "复制路径"
+    case .jpg: L("转 JPG", "Convert to JPG")
+    case .png: L("转 PNG", "Convert to PNG")
+    case .heic: L("转 HEIC", "Convert to HEIC")
+    case .webp: L("转 WebP", "Convert to WebP")
+    case .pdf: L("转 PDF", "Convert to PDF")
+    case .recognizeText: L("识别文字", "Copy Text")
+    case .copyImage: L("复制为图片", "Copy as Image")
+    case .zip: L("压缩为 zip", "Compress to Zip")
+    case .copyPath: L("复制路径", "Copy Path")
     case .airdrop: "AirDrop"
-    case .trash: "废纸篓"
+    case .trash: L("废纸篓", "Move to Trash")
     }
   }
 }

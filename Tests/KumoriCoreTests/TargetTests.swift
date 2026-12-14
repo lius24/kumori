@@ -11,7 +11,7 @@ import Testing
   #expect(availableTargets(for: [], webpAvailable: true) == [])
 }
 
-@Test func targetCopy() {
+@Test(.chinese) func targetCopy() {
   #expect(Target.allCases.map(\.title) == ["JPG", "PNG", "HEIC", "WebP", "PDF"])
   #expect(Target.allCases.map(\.subtitle) == ["最通用", "无损", "省空间", "体积小", "文档"])
   #expect(Target.allCases.map(\.fileExtension) == ["jpg", "png", "heic", "webp", "pdf"])

@@ -91,8 +91,8 @@ public struct FileFailure: Sendable, Equatable {
 /// One notification line for any number of failures: "a.txt：reason" or "a.txt 等 3 个：reason of the first".
 public func failureSummary(_ failures: [FileFailure]) -> String {
   guard let first = failures.first else { return "" }
-  let who = failures.count == 1 ? first.url.lastPathComponent : "\(first.url.lastPathComponent) 等 \(failures.count) 个"
-  return "\(who)：\(first.reason)"
+  let who = failures.count == 1 ? first.url.lastPathComponent : L("\(first.url.lastPathComponent) 等 \(failures.count) 个", "\(first.url.lastPathComponent) and \(failures.count - 1) more")
+  return L("\(who)：\(first.reason)", "\(who): \(first.reason)")
 }
 
 /// For the notification: how many characters (whitespace not counted) and the first 30 of them on one line.

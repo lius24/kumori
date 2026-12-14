@@ -25,10 +25,10 @@ final class Notifier: NSObject {
     center.delegate = self
     center.setNotificationCategories([
       UNNotificationCategory(identifier: Self.trashCategory,
-                             actions: [UNNotificationAction(identifier: Self.putBackAction, title: "放回")],
+                             actions: [UNNotificationAction(identifier: Self.putBackAction, title: L("放回", "Put Back"))],
                              intentIdentifiers: []),
       UNNotificationCategory(identifier: Self.copyCategory,
-                             actions: [UNNotificationAction(identifier: Self.copyAction, title: "复制")],
+                             actions: [UNNotificationAction(identifier: Self.copyAction, title: L("复制", "Copy"))],
                              intentIdentifiers: []),
     ])
     center.requestAuthorization(options: [.alert]) { granted, error in
@@ -47,50 +47,50 @@ final class Notifier: NSObject {
   /// One notification for any number of failed files: "a.png 等 3 个：reason".
   func failures(_ title: String, _ failures: [FileFailure], id: String? = nil) {
     guard !failures.isEmpty else { return }
-    post(title: failures.count == 1 ? title : "\(title)（\(failures.count) 个）", body: failureSummary(failures), id: id, log: true)
+    post(title: failures.count == 1 ? title : L("\(title)（\(failures.count) 个）", "\(title) (\(failures.count))"), body: failureSummary(failures), id: id, log: true)
   }
 
   func failure(_ file: URL, _ error: Error) {
-    failures("转换失败", [FileFailure(url: file, reason: error.localizedDescription)])
+    failures(L("转换失败", "Conversion failed"), [FileFailure(url: file, reason: error.localizedDescription)])
   }
 
   func fallback(_ file: URL) {
-    post(title: "已改用系统方式转换", body: "\(file.lastPathComponent)：未能用 Word 转换，排版可能有出入", log: true)
+    post(title: L("已改用系统方式转换", "Converted with macOS instead"), body: L("\(file.lastPathComponent)：未能用 Word 转换，排版可能有出入", "\(file.lastPathComponent): Word couldn't convert it, so the layout may differ"), log: true)
   }
 
   /// "正在…" for a job that is taking a while; the result posted later with the same `id` replaces it.
   func working(_ title: String, id: String) {
-    post(title: title, body: "完成后会放进剪贴板", id: id)
+    post(title: title, body: L("完成后会放进剪贴板", "It'll be copied to the clipboard when it's done"), id: id)
   }
 
   func copiedText(_ text: String, skipped: [FileFailure], id: String) {
     let s = textSummary(text)
-    post(title: "已复制识别出的文字", body: "\(s.characters) 个字 · \(s.preview)" + Self.skippedLine(skipped), id: id)
+    post(title: L("已复制识别出的文字", "Copied the recognized text"), body: L("\(s.characters) 个字 · \(s.preview)", "\(plural(s.characters, "character", "characters")) · \(s.preview)") + Self.skippedLine(skipped), id: id)
   }
 
   func copiedImages(_ count: Int, skipped: [FileFailure], id: String) {
-    post(title: "已复制 \(count) 张图片", body: "可以直接粘贴到聊天或文档里" + Self.skippedLine(skipped), id: id)
+    post(title: L("已复制 \(count) 张图片", "Copied \(plural(count, "image", "images"))"), body: L("可以直接粘贴到聊天或文档里", "Ready to paste into a chat or document") + Self.skippedLine(skipped), id: id)
   }
 
   /// The result is ready, but the user copied something else meanwhile: don't overwrite it, offer 复制 instead.
   func readyToCopy(_ title: String, _ detail: String, skipped: [FileFailure], id: String) {
-    post(title: title, body: "\(detail)\n期间你复制了别的内容，没有覆盖它。点“复制”再放进剪贴板。" + Self.skippedLine(skipped),
+    post(title: title, body: L("\(detail)\n期间你复制了别的内容，没有覆盖它。点“复制”再放进剪贴板。", "\(detail)\nYou copied something else in the meantime, so Kumori left your clipboard alone. Click Copy to copy this result.") + Self.skippedLine(skipped),
          category: Self.copyCategory, id: id)
   }
 
   /// 复制路径 has no visible effect, so it always says so.
   func copiedPaths(_ urls: [URL]) {
     guard let first = urls.first?.path else { return }
-    post(title: urls.count == 1 ? "已复制路径" : "已复制 \(urls.count) 个路径", body: urls.count == 1 ? first : "\(first) 等")
+    post(title: urls.count == 1 ? L("已复制路径", "Copied path") : L("已复制 \(urls.count) 个路径", "Copied \(urls.count) paths"), body: urls.count == 1 ? first : L("\(first) 等", "\(first) and \(urls.count - 1) more"))
   }
 
   func savedToDownloads(_ urls: [URL]) {
-    post(title: "已存到“下载”", body: Self.names(urls))
+    post(title: L("已存到“下载”", "Saved to Downloads"), body: Self.names(urls))
   }
 
   func trashed(_ items: [TrashedItem]) {
     guard !items.isEmpty, let data = try? JSONEncoder().encode(items) else { return }
-    post(title: "已移到废纸篓", body: Self.names(items.map(\.original)), category: Self.trashCategory,
+    post(title: L("已移到废纸篓", "Moved to Trash"), body: Self.names(items.map(\.original)), category: Self.trashCategory,
          userInfo: [Self.itemsKey: data])
   }
 
@@ -98,12 +98,18 @@ final class Notifier: NSObject {
   func restoredRenamed(_ renamed: [(original: URL, restored: URL)]) {
     guard let first = renamed.first else { return }
     if renamed.count == 1 {
-      post(title: "已放回为“\(first.restored.lastPathComponent)”",
-           body: "原位置已经有同名的“\(first.original.lastPathComponent)”，没有覆盖它")
+      post(title: L("已放回为“\(first.restored.lastPathComponent)”", "Put back as “\(first.restored.lastPathComponent)”"),
+           body: L("原位置已经有同名的“\(first.original.lastPathComponent)”，没有覆盖它", "“\(first.original.lastPathComponent)” already exists there, so it wasn't replaced"))
     } else {
-      post(title: "已放回，其中 \(renamed.count) 个改了名",
-           body: "原位置已经有同名文件，没有覆盖：\(Self.names(renamed.map(\.restored)))")
+      post(title: L("已放回，其中 \(renamed.count) 个改了名", "Put back; \(renamed.count) renamed"),
+           body: L("原位置已经有同名文件，没有覆盖：\(Self.names(renamed.map(\.restored)))", "Files with the same names already exist there, so none were replaced: \(Self.names(renamed.map(\.restored)))"))
     }
+  }
+
+  /// A 复制 click for a result Kumori no longer holds (withdrawn, or from before a relaunch).
+  func expired() {
+    post(title: L("这个结果已失效", "This result is no longer available"),
+         body: L("请重新拖一次文件。", "Drag the files again."))
   }
 
   /// Removes a delivered notification (a held result's 复制 that no longer works).
@@ -112,12 +118,12 @@ final class Notifier: NSObject {
   }
 
   private static func skippedLine(_ skipped: [FileFailure]) -> String {
-    skipped.isEmpty ? "" : "\n跳过了读不出的文件：\(failureSummary(skipped))"
+    skipped.isEmpty ? "" : L("\n跳过了读不出的文件：\(failureSummary(skipped))", "\nSkipped unreadable files: \(failureSummary(skipped))")
   }
 
   private static func names(_ urls: [URL]) -> String {
     guard let first = urls.first?.lastPathComponent else { return "" }
-    return urls.count == 1 ? first : "\(first) 等 \(urls.count) 个项目"
+    return urls.count == 1 ? first : L("\(first) 等 \(urls.count) 个项目", "\(first) and \(urls.count - 1) more")
   }
 
   private func post(title: String, body: String, category: String? = nil, userInfo: [String: Any] = [:],

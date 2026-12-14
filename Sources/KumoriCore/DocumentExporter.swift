@@ -75,7 +75,7 @@ public struct WordExporter: DocumentPDFExporting {
           """, timeout: 10)
         throw error
       }
-      guard fm.fileExists(atPath: output.path) else { throw ConversionError.wordFailed("Word 没有生成 PDF") }
+      guard fm.fileExists(atPath: output.path) else { throw ConversionError.wordFailed(L("Word 没有生成 PDF", "Word didn't produce a PDF")) }
       let temp = temporarySibling(of: destination)
       defer { try? fm.removeItem(at: temp) }
       try fm.moveItem(at: output, to: temp)            // may cross volumes; the exclusive rename below never does
@@ -123,7 +123,7 @@ public struct WordExporter: DocumentPDFExporting {
       while p.isRunning && Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
       if p.isRunning {
         p.terminate()
-        throw ConversionError.wordFailed("超时（\(Int(timeout)) 秒）")
+        throw ConversionError.wordFailed(L("超时（\(Int(timeout)) 秒）", "timed out after \(Int(timeout)) seconds"))
       }
       if p.terminationStatus != 0 {
         let msg = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)

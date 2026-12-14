@@ -13,12 +13,12 @@ public enum Bubble: Hashable, Sendable {
   public var title: String {
     switch self {
     case .convert(let t): t.title
-    case .recognizeText: "识别文字"
-    case .copyImage: "复制为图片"
-    case .zip: "压缩为 zip"
-    case .copyPath: "复制路径"
+    case .recognizeText: L("识别文字", "Copy Text")
+    case .copyImage: L("复制为图片", "Copy as Image")
+    case .zip: L("压缩为 zip", "Compress to Zip")
+    case .copyPath: L("复制路径", "Copy Path")
     case .airdrop: "AirDrop"
-    case .trash: "废纸篓"
+    case .trash: L("废纸篓", "Move to Trash")
     }
   }
 
@@ -101,7 +101,7 @@ public func overflowHint(disabled: Set<BubbleKind>, webpAvailable: Bool) -> Stri
   })
   guard !dropped.isEmpty else { return nil }
   let names = overflowOrder.filter(dropped.contains).map(\.kind.menuTitle)
-  return "拖图片时会有气泡放不下，先藏：" + names.joined(separator: "、")
+  return L("拖图片时会有气泡放不下，先藏：", "Too many bubbles for an image drag; these hide first: ") + names.joined(separator: L("、", ", "))
 }
 
 /// A bubble and its direction on the ring, in radians (0 = right, counter-clockwise positive).

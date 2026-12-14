@@ -41,7 +41,7 @@ public struct WebImageStore: Sendable {
 
   /// Writes the image data carried by the drag when the browser didn't deliver its file: "网页图片.png" etc.
   public func writeFallback(_ data: Data, format: Format, in folder: URL) throws -> URL {
-    let url = folder.appending(path: "网页图片.\(format.rawValue)")
+    let url = folder.appending(path: "\(L("网页图片", "Web Image")).\(format.rawValue)")
     do {
       try data.write(to: url, options: .withoutOverwriting)
     } catch {

@@ -30,7 +30,7 @@ private func loadedDocument() async throws -> (MergeDocument, URL) {
   return (doc, dir)
 }
 
-@MainActor @Test func loadsInOrder() async throws {
+@MainActor @Test(.chinese) func loadsInOrder() async throws {
   let (doc, _) = try await loadedDocument()
   #expect(doc.pages.map { $0.source.lastPathComponent } == ["a.png", "p.pdf", "p.pdf", "d.docx", "d.docx"])
   #expect(doc.pages.map(\.sourcePageIndex) == [0, 0, 1, 0, 1])
@@ -38,7 +38,7 @@ private func loadedDocument() async throws -> (MergeDocument, URL) {
   #expect(!doc.isBusy)
 }
 
-@MainActor @Test func moveRemoveRotate() async throws {
+@MainActor @Test(.chinese) func moveRemoveRotate() async throws {
   let (doc, _) = try await loadedDocument()
   doc.move(fromOffsets: [3], toOffset: 0)
   #expect(doc.pages[0].source.lastPathComponent == "d.docx")
@@ -77,7 +77,7 @@ private func loadedDocument() async throws -> (MergeDocument, URL) {
   #expect(PDFDocument(url: dir.appending(path: "p.pdf"))?.pageCount == 2)
 }
 
-@Test func exportModeTitles() {
+@Test(.chinese) func exportModeTitles() {
   #expect(MergeDocument.ExportMode.allCases.map(\.title) == ["合成一个 PDF", "每个文件各一个 PDF"])
 }
 

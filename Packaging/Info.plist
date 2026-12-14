@@ -2,18 +2,37 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>local.kumori.app</string>
-  <key>CFBundleName</key><string>Kumori</string>
-  <key>CFBundleDisplayName</key><string>Kumori</string>
-  <key>CFBundleExecutable</key><string>Kumori</string>
-  <key>CFBundleIconFile</key><string>Kumori</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
-  <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
-  <key>LSUIElement</key><true/>
-  <key>LSMinimumSystemVersion</key><string>26.0</string>
-  <key>NSAppleEventsUsageDescription</key><string>Kumori 需要控制 Microsoft Word，把 Word 文档导出为 PDF。</string>
-  <key>NSHumanReadableCopyright</key><string>个人自用工具，本地处理，不上传。</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Kumori</string>
+	<key>CFBundleExecutable</key>
+	<string>Kumori</string>
+	<key>CFBundleIconFile</key>
+	<string>Kumori</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.kumori.app</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+		<string>zh-Hant</string>
+	</array>
+	<key>CFBundleName</key>
+	<string>Kumori</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Kumori needs to control Microsoft Word to export Word documents as PDF.</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 lius24. MIT License. Everything is processed on this Mac; nothing is uploaded.</string>
 </dict>
 </plist>

@@ -2,7 +2,7 @@ import KumoriCore
 import PDFKit
 import SwiftUI
 
-/// "合并为 PDF": Preview-style sidebar of page thumbnails (drag to reorder) + large preview of the selected page.
+/// 合并为 PDF: Preview-style sidebar of page thumbnails (drag to reorder) + large preview of the selected page.
 struct MergeView: View {
   @Bindable var document: MergeDocument
   let onExport: () -> Void
@@ -19,7 +19,7 @@ struct MergeView: View {
     } detail: {
       detail
     }
-    .navigationTitle("合并为 PDF")
+    .navigationTitle(L("合并为 PDF", "Combine into PDF"))
     .navigationSubtitle(document.subtitle)
     .toolbar { toolbar }
     .tint(Palette.accentColor)
@@ -139,7 +139,7 @@ struct MergeView: View {
         .padding(24)
         .background(Color(nsColor: .underPageBackgroundColor))
     } else {
-      ContentUnavailableView(document.isBusy ? "正在准备页面…" : "选择左侧的一页来预览",
+      ContentUnavailableView(document.isBusy ? L("正在准备页面…", "Preparing pages…") : L("选择左侧的一页来预览", "Select a page on the left to preview it"),
                              systemImage: "doc.richtext")
     }
   }
@@ -153,32 +153,32 @@ struct MergeView: View {
   private var toolbar: some ToolbarContent {
     ToolbarItemGroup(placement: .primaryAction) {
       Button { document.rotate(ids: targetIDs, clockwise: false) } label: {
-        Label("向左旋转", systemImage: "rotate.left")
+        Label(L("向左旋转", "Rotate Left"), systemImage: "rotate.left")
       }
       .disabled(targetIDs.isEmpty)
       Button { document.rotate(ids: targetIDs, clockwise: true) } label: {
-        Label("向右旋转", systemImage: "rotate.right")
+        Label(L("向右旋转", "Rotate Right"), systemImage: "rotate.right")
       }
       .disabled(targetIDs.isEmpty)
       Button { delete() } label: {
-        Label("删除", systemImage: "trash")
+        Label(L("删除", "Delete"), systemImage: "trash")
       }
       .keyboardShortcut(.delete, modifiers: [])
       .disabled(targetIDs.isEmpty)
 
-      Picker("纸张", selection: $document.paper) {
+      Picker(L("纸张", "Paper"), selection: $document.paper) {
         ForEach(PaperSize.allCases, id: \.self) { Text($0.title).tag($0) }
       }
       .pickerStyle(.menu)
       .fixedSize()
 
-      Picker("导出方式", selection: $document.mode) {
+      Picker(L("导出方式", "Export As"), selection: $document.mode) {
         ForEach(MergeDocument.ExportMode.allCases, id: \.self) { Text($0.title).tag($0) }
       }
       .pickerStyle(.menu)
       .fixedSize()
 
-      Button("导出…", action: onExport)
+      Button(L("导出…", "Export…"), action: onExport)
         .buttonStyle(.borderedProminent)
         .disabled(document.isBusy || !document.hasReadyPages)
     }
