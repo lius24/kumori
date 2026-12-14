@@ -33,6 +33,6 @@
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Kumori needs to control Microsoft Word to export Word documents as PDF.</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>Personal tool. Everything is processed on this Mac; nothing is uploaded.</string>
+	<string>© 2026 lius24. MIT License. Everything is processed on this Mac; nothing is uploaded.</string>
 </dict>
 </plist>

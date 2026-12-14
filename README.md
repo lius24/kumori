@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md)
 
 (Called Orbit until 2026-12-07. The name is Japanese 曇り, "cloudy".)
 
-A macOS menu-bar tool. While dragging a file in Finder (or an image out of a browser), tap **Shift** once (no need to hold it) and a ring of bubbles appears next to the pointer. Let go toward a bubble to convert the file, copy its text, copy it as an image, compress it, copy its path, AirDrop it or move it to the Trash. Everything runs on your Mac; nothing goes online. A personal tool: not signed with a Developer ID, not notarized.
+A macOS menu-bar tool. While dragging a file in Finder (or an image out of a browser), tap **Shift** once (no need to hold it) and a ring of bubbles appears next to the pointer. Let go toward a bubble to convert the file, copy its text, copy it as an image, compress it, copy its path, AirDrop it or move it to the Trash. Everything runs on your Mac; nothing goes online. Open source under the [MIT License](LICENSE). Not signed with a Developer ID or notarized, so build it from source (see below).
 
 ![Drag Beach.heic, tap Shift, let go on Compress to Zip, then JPG, then PDF](docs/media/convert.gif)
 
@@ -80,3 +80,7 @@ Packaging/           Info.plist, icon, languages
 scripts/             build, signing, install, icon drawing
 docs/                design docs, implementation plans, experiment notes
 ```
+
+## License
+
+[MIT](LICENSE) © 2026 lius24

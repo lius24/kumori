@@ -1,3 +1,3 @@
 /* Info.plist 里的中文（繁体系统也用简体文字，和 Kumori 自己的界面一致）。 */
 "NSAppleEventsUsageDescription" = "Kumori 需要控制 Microsoft Word，把 Word 文档导出为 PDF。";
-"NSHumanReadableCopyright" = "个人自用工具，本地处理，不上传。";
+"NSHumanReadableCopyright" = "© 2026 lius24，MIT 许可证。全部在本机处理，不上传。";

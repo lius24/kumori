@@ -1,3 +1,3 @@
 /* English text for Info.plist keys. */
 "NSAppleEventsUsageDescription" = "Kumori needs to control Microsoft Word to export Word documents as PDF.";
-"NSHumanReadableCopyright" = "Personal tool. Everything is processed on this Mac; nothing is uploaded.";
+"NSHumanReadableCopyright" = "© 2026 lius24. MIT License. Everything is processed on this Mac; nothing is uploaded.";
