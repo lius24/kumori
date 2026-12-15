@@ -52,16 +52,15 @@ extension Trait where Self == LanguageTrait {
 }
 
 @Test func languageChoiceSavesToTheAppsOwnDomain() throws {
-  let name = "kumori-test-\(UUID().uuidString)"
-  let d = try #require(UserDefaults(suiteName: name))
-  defer { d.removePersistentDomain(forName: name) }
-  #expect(LanguageChoice.load(d, domain: name) == .system)
-  LanguageChoice.en.save(to: d)
-  #expect(LanguageChoice.load(d, domain: name) == .en)
-  LanguageChoice.zh.save(to: d)
-  #expect(LanguageChoice.load(d, domain: name) == .zh)
-  LanguageChoice.system.save(to: d)
-  #expect(LanguageChoice.load(d, domain: name) == .system)
+  try withTempDefaults { d, name in
+    #expect(LanguageChoice.load(d, domain: name) == .system)
+    LanguageChoice.en.save(to: d)
+    #expect(LanguageChoice.load(d, domain: name) == .en)
+    LanguageChoice.zh.save(to: d)
+    #expect(LanguageChoice.load(d, domain: name) == .zh)
+    LanguageChoice.system.save(to: d)
+    #expect(LanguageChoice.load(d, domain: name) == .system)
+  }
 }
 
 /// The two languages are always written in themselves, so a menu in the wrong language still shows the way back.
@@ -83,11 +82,10 @@ extension Trait where Self == LanguageTrait {
 
 /// Review I1: a language relaunch keeps 暂停 — read once at the next launch, then gone.
 @Test func relaunchCarriesPause() throws {
-  let name = "kumori-test-\(UUID().uuidString)"
-  let d = try #require(UserDefaults(suiteName: name))
-  defer { d.removePersistentDomain(forName: name) }
-  #expect(RelaunchState.takePaused(from: d) == false)
-  RelaunchState.save(paused: true, to: d)
-  #expect(RelaunchState.takePaused(from: d) == true)
-  #expect(RelaunchState.takePaused(from: d) == false)
+  try withTempDefaults { d, _ in
+    #expect(RelaunchState.takePaused(from: d) == false)
+    RelaunchState.save(paused: true, to: d)
+    #expect(RelaunchState.takePaused(from: d) == true)
+    #expect(RelaunchState.takePaused(from: d) == false)
+  }
 }

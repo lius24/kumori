@@ -3,12 +3,13 @@ import Testing
 @testable import KumoriCore
 
 @Test func settingsRoundTrip() throws {
-  let d = try #require(UserDefaults(suiteName: "kumori-test-\(UUID().uuidString)"))
-  #expect(BubbleSettings.load(d).isEmpty)
-  BubbleSettings.save([.webp, .trash], to: d)
-  #expect(BubbleSettings.load(d) == [.webp, .trash])
-  d.set(["webp", "nonsense"], forKey: "disabledBubbles")
-  #expect(BubbleSettings.load(d) == [.webp])
+  try withTempDefaults { d, _ in
+    #expect(BubbleSettings.load(d).isEmpty)
+    BubbleSettings.save([.webp, .trash], to: d)
+    #expect(BubbleSettings.load(d) == [.webp, .trash])
+    d.set(["webp", "nonsense"], forKey: "disabledBubbles")
+    #expect(BubbleSettings.load(d) == [.webp])
+  }
 }
 
 @Test(.chinese) func menuTitles() {
