@@ -29,7 +29,7 @@ A macOS menu-bar tool. While dragging a file in Finder (or an image out of a bro
 
 - Output goes next to the original. Taken names get " 2", " 3": **nothing is ever overwritten**.
 - Only a Shift press **after** the drag starts counts: Shift-clicking files to select them and then dragging doesn't open the ring.
-- Bubbles magnify like the Dock toward the direction you drag; on a trackpad, changing bubble gives a light click.
+- Bubbles magnify like the Dock toward the direction you drag; on a trackpad, changing bubble gives a light click. Its strength follows System Settings → Trackpad → Click: at Light it's barely noticeable, especially while your finger is moving; Medium or Firm makes it clear.
 - Letting go in the middle of the ring, or outside it, cancels.
 - When the result isn't next to the original (clipboard, Downloads, Trash), a notification says where it went.
 - **Images dragged out of Safari or Chrome** open the ring too: convert, make a PDF, copy text, copy as image, AirDrop; results go to Downloads. The screenshot thumbnail in the corner of the screen works the same way.

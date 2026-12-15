@@ -121,6 +121,7 @@ final class RingView: NSView {
   private var radius: CGFloat = 58
   /// Selection with hysteresis; 废纸篓 is guarded (deliberate aim and reach only).
   private var tracker = SelectionTracker(angles: [])
+  private var haptics = HapticGate()
   private var selectedIndex: Int? { tracker.selected }
   var hasSelection: Bool { selectedIndex != nil }
 
@@ -176,7 +177,7 @@ final class RingView: NSView {
   }
 
   /// Lays the bubbles out for a pointer offset from the centre (nil = resting) and updates the selection.
-  /// A change of selection — including into or out of the cancel zone — gives a haptic tick.
+  /// Arriving on a bubble gives a haptic tick; leaving one is silent and quick sweeps are thinned out (HapticGate).
   /// Bubbles are never removed or re-added here: changing the view tree under the pointer makes AppKit send
   /// draggingExited/Entered, which flickered the selection (and the haptics) at the ring's edge.
   private func update(pointerOffset v: CGVector?) {
@@ -203,8 +204,9 @@ final class RingView: NSView {
     } else {
       onLabel(nil, .zero)
     }
-    if index != before, v != nil {
-      NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    if v != nil, haptics.shouldTick(from: before, to: index, at: ProcessInfo.processInfo.systemUptime) {
+      // .generic: of the three patterns, the most noticeable one with Trackpad → Click set to Light (2026-12-15 test).
+      NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
     }
   }
 
