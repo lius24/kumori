@@ -92,7 +92,7 @@ Sources/Kumori       the menu-bar app (drag watching, bubble panel, merge window
 Tests/KumoriCoreTests
 Packaging/           Info.plist, icon, languages
 scripts/             build, signing, install, icon drawing
-docs/                design docs, implementation plans, experiment notes
+docs/                design docs (docs/design), experiment notes, demo GIFs
 ```
 
 ## License

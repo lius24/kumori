@@ -92,7 +92,7 @@ Sources/Kumori       菜单栏 app（拖拽监听、气泡面板、合并窗口�
 Tests/KumoriCoreTests
 Packaging/           Info.plist、图标、语言
 scripts/            打包、签名、安装、画图标
-docs/               设计文档、实现计划、实验结论
+docs/               设计文档（docs/design）、实验结论、演示 GIF
 ```
 
 ## 许可证
