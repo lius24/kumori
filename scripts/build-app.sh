@@ -12,8 +12,11 @@ if [[ ! -f Packaging/Kumori.icns ]]; then
   rm -rf "$TMP"
 fi
 
-swift build -c release --product Kumori
-BIN="$(swift build -c release --show-bin-path)/Kumori"
+# UNIVERSAL=1 builds one binary for both Apple silicon and Intel (used by package-release.sh).
+ARCH_FLAGS=()
+[[ "${UNIVERSAL:-0}" == 1 ]] && ARCH_FLAGS=(--arch arm64 --arch x86_64)
+swift build -c release --product Kumori "${ARCH_FLAGS[@]}"
+BIN="$(swift build -c release "${ARCH_FLAGS[@]}" --show-bin-path)/Kumori"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md)
 
 (Called Orbit until 2026-12-07. The name is Japanese 曇り, "cloudy".)
 
-A macOS menu-bar tool. While dragging a file in Finder (or an image out of a browser), tap **Shift** once (no need to hold it) and a ring of bubbles appears next to the pointer. Let go toward a bubble to convert the file, copy its text, copy it as an image, compress it, copy its path, AirDrop it or move it to the Trash. Everything runs on your Mac; nothing goes online. Open source under the [MIT License](LICENSE). Not signed with a Developer ID or notarized, so build it from source (see below).
+A macOS menu-bar tool. While dragging a file in Finder (or an image out of a browser), tap **Shift** once (no need to hold it) and a ring of bubbles appears next to the pointer. Let go toward a bubble to convert the file, copy its text, copy it as an image, compress it, copy its path, AirDrop it or move it to the Trash. Everything runs on your Mac; nothing goes online. Open source under the [MIT License](LICENSE). [Download it](#install) or build it from source.
 
 ![Drag Beach.heic, tap Shift, let go on Compress to Zip, then JPG, then PDF](docs/media/convert.gif)
 
@@ -47,12 +47,25 @@ A macOS menu-bar tool. While dragging a file in Finder (or an image out of a bro
 
 ## Requirements
 
-- macOS 26 or later, Apple Silicon, Xcode 27 (or its command-line tools).
+- macOS 26 or later. The download is a universal app; it has only been tested on Apple silicon.
 - WebP output needs `cwebp`: `brew install webp`. Without it there's no WebP bubble.
 - Word documents to PDF work best with Microsoft Word installed; the first time, macOS asks to let Kumori control Microsoft Word.
 - **No** Accessibility, Input Monitoring or other permissions needed.
 
-## Build and install
+## Install
+
+1. Download `Kumori-<version>.dmg` from [Releases](https://github.com/lius24/kumori/releases/latest), open it and drag Kumori into Applications.
+2. Open Kumori. Kumori is not signed with an Apple Developer ID or notarized, so the first time macOS says **"Kumori" Not Opened**. Click **Done**.
+3. Open **System Settings → Privacy & Security**, scroll down to **Security** and click **Open Anyway** next to "Kumori" was blocked, then enter your password.
+4. Open Kumori again and click **Open Anyway**. Its icon appears in the menu bar. You only do this once.
+
+Or skip steps 2–4 in Terminal: `xattr -dr com.apple.quarantine /Applications/Kumori.app`
+
+Each release lists SHA-256 checksums in `SHA256SUMS.txt`: `shasum -a 256 Kumori-<version>.dmg`.
+
+## Build from source
+
+Needs Xcode 27 (or its command-line tools).
 
 ```sh
 scripts/make-signing-cert.sh   # once: creates the self-signed "Orbit Local Signing" certificate in the login
@@ -60,6 +73,7 @@ scripts/make-signing-cert.sh   # once: creates the self-signed "Orbit Local Sign
 scripts/build-app.sh           # builds dist/Kumori.app
 scripts/install.sh             # installs to ~/Applications/Kumori.app and opens it
 swift test                     # runs the unit tests
+scripts/package-release.sh     # universal build + dist/release/Kumori-<version>.dmg, .zip and SHA256SUMS.txt
 ```
 
 ## Known limits

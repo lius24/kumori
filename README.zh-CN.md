@@ -4,7 +4,7 @@
 
 （2026-12-07 以前叫 Orbit。名字取自日文「曇り」，阴天。）
 
-macOS 菜单栏小工具：在 Finder 里拖文件（或从浏览器拖图片）时按一下 **Shift**（按一下就松开，不用一直按住），光标旁边弹出一圈气泡，往某个气泡的方向松手：转格式、识别文字、复制图片、压缩、复制路径、AirDrop 或移到废纸篓。全部在本机处理，不联网。以 [MIT 许可证](LICENSE) 开源。没有 Developer ID 签名、没有公证，请从源码编译（见下文）。
+macOS 菜单栏小工具：在 Finder 里拖文件（或从浏览器拖图片）时按一下 **Shift**（按一下就松开，不用一直按住），光标旁边弹出一圈气泡，往某个气泡的方向松手：转格式、识别文字、复制图片、压缩、复制路径、AirDrop 或移到废纸篓。全部在本机处理，不联网。以 [MIT 许可证](LICENSE) 开源。可以[直接下载](#安装)，也可以从源码编译。
 
 ![拖 Beach.heic，按一下 Shift，依次松手到压缩、JPG、PDF](docs/media/convert.gif)
 
@@ -47,12 +47,25 @@ macOS 菜单栏小工具：在 Finder 里拖文件（或从浏览器拖图片）
 
 ## 需要
 
-- macOS 26 以上，Apple Silicon，Xcode 27（或对应的命令行工具）。
+- macOS 26 以上。下载的是通用版本（Apple 芯片和 Intel 都包含），目前只在 Apple 芯片上测过。
 - WebP 输出需要 `cwebp`：`brew install webp`。没有就不显示 WebP 气泡。
 - docx 转 PDF 推荐装 Microsoft Word；第一次会弹"允许 Kumori 控制 Microsoft Word"。
 - **不需要**辅助功能、输入监控等权限。
 
-## 编译和安装
+## 安装
+
+1. 在 [Releases](https://github.com/lius24/kumori/releases/latest) 下载 `Kumori-<版本号>.dmg`，打开后把 Kumori 拖进"应用程序"。
+2. 打开 Kumori。它没有用 Apple 开发者证书签名，也没有公证，所以第一次 macOS 会提示**"未打开 Kumori"**，点**完成**。
+3. 打开 **系统设置 → 隐私与安全性**，往下滑到**安全性**，在"已阻止 Kumori"旁边点**仍要打开**，输入电脑密码。
+4. 再打开一次 Kumori，点**仍要打开**。菜单栏出现图标就好了，只需要做这一次。
+
+也可以跳过第 2–4 步，在终端运行：`xattr -dr com.apple.quarantine /Applications/Kumori.app`
+
+每个版本都附有 `SHA256SUMS.txt` 校验值：`shasum -a 256 Kumori-<版本号>.dmg`。
+
+## 从源码编译
+
+需要 Xcode 27（或对应的命令行工具）。
 
 ```sh
 scripts/make-signing-cert.sh   # 只需一次：在登录钥匙串建 "Orbit Local Signing" 自签名证书，
@@ -60,6 +73,7 @@ scripts/make-signing-cert.sh   # 只需一次：在登录钥匙串建 "Orbit Loc
 scripts/build-app.sh           # 生成 dist/Kumori.app
 scripts/install.sh             # 装到 ~/Applications/Kumori.app 并启动
 swift test                     # 跑单元测试
+scripts/package-release.sh     # 通用版本 + dist/release/Kumori-<版本号>.dmg、.zip 和 SHA256SUMS.txt
 ```
 
 ## 已知限制

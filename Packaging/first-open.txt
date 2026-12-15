@@ -1,0 +1,29 @@
+Kumori is free and open source (MIT): https://github.com/lius24/kumori
+It is not signed with an Apple Developer ID or notarized, so macOS blocks it the first time.
+You only need to do this once.
+
+1. Drag Kumori into Applications, then open it. macOS says "Kumori" Not Opened. Click Done.
+2. Open System Settings > Privacy & Security. Scroll down to Security:
+   "Kumori" was blocked to protect your Mac. Click Open Anyway and enter your password.
+3. Open Kumori again and click Open Anyway. Its icon appears in the menu bar.
+
+Or, in Terminal:  xattr -dr com.apple.quarantine /Applications/Kumori.app
+
+Kumori asks for no permissions (no Accessibility, no Input Monitoring) and never goes online.
+Converting Word files to PDF asks once for permission to control Microsoft Word.
+
+------------------------------------------------------------
+
+Kumori 是免费的开源软件（MIT）：https://github.com/lius24/kumori
+它没有用 Apple 开发者证书签名，也没有经过公证，所以第一次打开会被 macOS 拦下来。
+只需要做一次：
+
+1. 把 Kumori 拖进"应用程序"，然后打开。macOS 提示"未打开 Kumori"，点"完成"。
+2. 打开 系统设置 > 隐私与安全性，往下滑到"安全性"：
+   会看到"已阻止 Kumori 以保护你的 Mac"。点"仍要打开"，输入电脑密码。
+3. 再打开一次 Kumori，点"仍要打开"。菜单栏出现它的图标就好了。
+
+也可以在终端里运行：  xattr -dr com.apple.quarantine /Applications/Kumori.app
+
+Kumori 不要任何权限（不要辅助功能、不要输入监控），也从不联网。
+第一次把 Word 文件转成 PDF 时，会问一次能不能控制 Microsoft Word。
