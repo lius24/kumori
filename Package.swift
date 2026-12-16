@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
   name: "Kumori",
-  platforms: [.macOS("26.0")],
+  platforms: [.macOS("15.0")],
   products: [.library(name: "KumoriCore", targets: ["KumoriCore"])],
   targets: [
     .target(name: "KumoriCore"),

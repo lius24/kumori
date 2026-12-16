@@ -47,7 +47,7 @@ A macOS menu-bar tool. While dragging a file in Finder (or an image out of a bro
 
 ## Requirements
 
-- macOS 26 or later. The download is a universal app; it has only been tested on Apple silicon.
+- macOS 15 (Sequoia) or later. Tested on macOS 15.0.1 and macOS 27, both on Apple silicon; the download is a universal app, but Intel Macs are untested.
 - WebP output needs `cwebp`: `brew install webp`. Without it there's no WebP bubble.
 - Word documents to PDF work best with Microsoft Word installed; the first time, macOS asks to let Kumori control Microsoft Word.
 - **No** Accessibility, Input Monitoring or other permissions needed.
