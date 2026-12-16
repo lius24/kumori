@@ -47,7 +47,7 @@ macOS 菜单栏小工具：在 Finder 里拖文件（或从浏览器拖图片）
 
 ## 需要
 
-- macOS 26 以上。下载的是通用版本（Apple 芯片和 Intel 都包含），目前只在 Apple 芯片上测过。
+- macOS 15（Sequoia）以上。在 macOS 15.0.1 和 macOS 27 上测过，都是 Apple 芯片；下载的是通用版本（也包含 Intel），但 Intel Mac 没测过。
 - WebP 输出需要 `cwebp`：`brew install webp`。没有就不显示 WebP 气泡。
 - docx 转 PDF 推荐装 Microsoft Word；第一次会弹"允许 Kumori 控制 Microsoft Word"。
 - **不需要**辅助功能、输入监控等权限。

@@ -20,7 +20,12 @@ BIN="$(swift build -c release "${ARCH_FLAGS[@]}" --show-bin-path)/Kumori"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/Kumori"
+# SwiftPM's default build system records the deployment target as the binary's SDK version (minos 15.0 → sdk
+# 15.0), so macOS 26+ would run Kumori in its "linked against macOS 15" compatibility mode and skip the current
+# system look. Record the SDK it was really built with, as the linker normally does. The app is re-signed below.
+MINOS=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' Packaging/Info.plist)
+SDK=$(xcrun --sdk macosx --show-sdk-version)
+vtool -set-build-version macos "$MINOS" "$SDK" -replace -output "$APP/Contents/MacOS/Kumori" "$BIN"
 cp Packaging/Info.plist "$APP/Contents/Info.plist"
 cp Packaging/Kumori.icns "$APP/Contents/Resources/Kumori.icns"
 # Declares the app's languages (en, zh-Hans, zh-Hant) and translates Info.plist text; see Sources/KumoriCore/Language.swift.
